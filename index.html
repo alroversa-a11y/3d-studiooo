@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>JSON 3D Video Studio (v2.0)</title>
+  <title>JSON 3D Video Studio (v2.0.1)</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -348,7 +348,7 @@
   <header>
     <div class="brand">
       <span>3D Video Studio</span>
-      <span class="badge">Schema v2.0 + Audio</span>
+      <span class="badge">Schema v2.0.1 + Audio</span>
     </div>
     <div class="header-actions">
       <select id="presetSelect" title="Demo Presets">
@@ -690,6 +690,7 @@
     // =========================================================
     const AUDIO_SAMPLE_RATE = 48000;
     const AUDIO_CHANNELS = 2;
+    const AAC_SPECIFIC_CONFIG_48K_STEREO = new Uint8Array([0x11, 0x90]); // AAC-LC, 48kHz, 2ch
     const audioAssets = new Map(); // assetId -> AudioBuffer
     let liveAudioCtx = null;
     let liveAudioSource = null;
@@ -705,7 +706,6 @@
       return liveAudioCtx;
     }
 
-    // Seeded PRNG (Mulberry32) so procedural noise SFX are 100% deterministic
     function mulberry32(seed) {
       let a = seed >>> 0;
       return function () {
@@ -778,7 +778,6 @@
         osc.start(startSec);
         osc.stop(endSec + 0.01);
       } else if (preset === 'impact') {
-        // Sub-bass body
         const osc = ctx.createOscillator();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(140, startSec);
@@ -792,7 +791,6 @@
         osc.start(startSec);
         osc.stop(endSec + 0.01);
 
-        // Punch transient
         const noise = ctx.createBufferSource();
         noise.buffer = createDeterministicNoiseBuffer(ctx, Math.min(dur, 0.25), seed);
         const lp = ctx.createBiquadFilter();
@@ -1343,7 +1341,7 @@
     });
 
     // =========================================================
-    // 8. MP4 EXPORT (VideoEncoder + AudioEncoder + mp4-muxer)
+    // 8. MP4 EXPORT (WebCodecs w/ AAC Fix + Audible MediaRecorder Fallback)
     // =========================================================
     let exportAborted = false;
     const exportBtn = document.getElementById('exportBtn');
@@ -1404,21 +1402,13 @@
       a.remove();
     }
 
-    async function exportWithWebCodecs(width, height, fps, totalFrames, videoCodec) {
-      const hasAudioTracks = (currentConfig.audio?.length || 0) > 0;
-      let useAudio = false;
+    async function exportWithWebCodecs(width, height, fps, totalFrames, videoCodec, useAudio) {
       let mixedAudioBuffer = null;
 
-      if (hasAudioTracks) {
-        const aacSupported = await checkAACSupport();
-        if (aacSupported) {
-          exportStatus.textContent = 'Mixing offline audio (48kHz stereo)...';
-          mixedAudioBuffer = await renderMixedAudioBuffer(currentConfig);
-          useAudio = true;
-          addLog('AudioEncoder (mp4a.40.2 AAC) supported — muxing synced audio.', 'ok');
-        } else {
-          addLog('AudioEncoder (AAC) unavailable in this browser — falling back to video-only MP4.', 'warn');
-        }
+      if (useAudio) {
+        exportStatus.textContent = 'Mixing offline audio (48kHz stereo)...';
+        mixedAudioBuffer = await renderMixedAudioBuffer(currentConfig);
+        addLog('AudioEncoder (mp4a.40.2) active — applying explicit 2-byte AAC-LC AudioSpecificConfig [0x11, 0x90].', 'ok');
       }
 
       addLog(`Starting WebCodecs MP4 export (${width}x${height} @ ${fps}fps, ${videoCodec}${useAudio ? ' + AAC' : ''})`, 'info');
@@ -1452,9 +1442,27 @@
       });
 
       let audioEncoder = null;
+      let firstAudioChunk = true;
       if (useAudio) {
         audioEncoder = new AudioEncoder({
-          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+          output: (chunk, meta) => {
+            if (firstAudioChunk) {
+              firstAudioChunk = false;
+              const fixedMeta = {
+                ...(meta || {}),
+                decoderConfig: {
+                  ...(meta?.decoderConfig || {}),
+                  codec: 'mp4a.40.2',
+                  sampleRate: AUDIO_SAMPLE_RATE,
+                  numberOfChannels: AUDIO_CHANNELS,
+                  description: AAC_SPECIFIC_CONFIG_48K_STEREO
+                }
+              };
+              muxer.addAudioChunk(chunk, fixedMeta);
+            } else {
+              muxer.addAudioChunk(chunk, meta);
+            }
+          },
           error: (e) => { encoderError = e; addLog(`AudioEncoder error: ${e.message}`, 'err'); }
         });
         audioEncoder.configure({
@@ -1465,7 +1473,6 @@
         });
       }
 
-      // Render video frames at pixelRatio 1
       renderer.setPixelRatio(1);
       renderer.setSize(width, height, false);
       const frameDurationUs = Math.round(1_000_000 / fps);
@@ -1481,7 +1488,7 @@
 
         const keyFrame = f % (fps * 2) === 0;
         videoEncoder.encode(vf, { keyFrame });
-        vf.close(); // Protect iPad RAM
+        vf.close();
 
         const pct = Math.round((f / totalFrames) * (useAudio ? 85 : 100));
         progressFill.style.width = `${pct}%`;
@@ -1489,7 +1496,6 @@
         await new Promise(r => setTimeout(r, 0));
       }
 
-      // Encode PCM AudioData chunks in planar float32 format
       if (useAudio && !exportAborted && !encoderError && mixedAudioBuffer) {
         exportStatus.textContent = 'Encoding AAC audio track...';
         const ch0 = mixedAudioBuffer.getChannelData(0);
@@ -1514,7 +1520,7 @@
           });
 
           audioEncoder.encode(audioData);
-          audioData.close(); // Immediately free iPad RAM
+          audioData.close();
 
           const audioPct = 85 + Math.round(((offset + count) / totalSamples) * 14);
           progressFill.style.width = `${audioPct}%`;
@@ -1543,37 +1549,78 @@
       return true;
     }
 
-    async function exportWithMediaRecorder(width, height, fps, totalFrames) {
-      addLog('WebCodecs unavailable—using MediaRecorder fallback (video-only).', 'warn');
+    async function exportWithMediaRecorder(width, height, fps, totalFrames, includeAudio) {
+      addLog(`Using MediaRecorder fallback (${includeAudio ? 'video + synced audio' : 'video-only'}).`, 'warn');
       renderer.setPixelRatio(1);
       renderer.setSize(width, height, false);
 
-      const stream = canvas.captureStream(fps);
-      const mimeType = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const videoStream = canvas.captureStream(fps);
+      const tracks = [...videoStream.getVideoTracks()];
+      let audioSrc = null;
+
+      if (includeAudio) {
+        exportStatus.textContent = 'Mixing offline audio for MediaRecorder...';
+        const mixedBuf = await renderMixedAudioBuffer(currentConfig);
+        const ctx = getLiveAudioContext();
+        if (ctx.state === 'suspended') await ctx.resume();
+
+        const dest = ctx.createMediaStreamDestination();
+        audioSrc = ctx.createBufferSource();
+        audioSrc.buffer = mixedBuf;
+        audioSrc.connect(dest);
+        tracks.push(...dest.stream.getAudioTracks());
+      }
+
+      const combinedStream = new MediaStream(tracks);
+      const mimeCandidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      const recorder = mimeType
+        ? new MediaRecorder(combinedStream, { mimeType })
+        : new MediaRecorder(combinedStream);
+
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-
       const done = new Promise(resolve => { recorder.onstop = resolve; });
-      recorder.start();
 
+      evaluateFrame(0);
+      recorder.start();
+      if (audioSrc) audioSrc.start(0);
+
+      const startTime = performance.now();
       for (let f = 0; f <= totalFrames; f++) {
         if (exportAborted) break;
         evaluateFrame(f);
         const pct = Math.round((f / totalFrames) * 100);
         progressFill.style.width = `${pct}%`;
         exportStatus.textContent = `Recording frame ${f} / ${totalFrames} (${pct}%)`;
-        await new Promise(r => setTimeout(r, 1000 / fps));
+
+        const targetTime = startTime + ((f + 1) / fps) * 1000;
+        const waitMs = targetTime - performance.now();
+        if (waitMs > 0) {
+          await new Promise(r => setTimeout(r, waitMs));
+        } else {
+          await new Promise(r => setTimeout(r, 0));
+        }
       }
 
-      recorder.stop();
+      if (audioSrc) {
+        try { audioSrc.stop(); } catch (_) {}
+        try { audioSrc.disconnect(); } catch (_) {}
+      }
+      if (recorder.state !== 'inactive') recorder.stop();
       await done;
 
       if (exportAborted) return false;
-      const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-      const blob = new Blob(chunks, { type: mimeType });
+      const finalType = recorder.mimeType || mimeType || 'video/mp4';
+      const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type: finalType });
       deliverDownload(blob, `3d-studio-v2-${Date.now()}.${ext}`);
-      addLog(`Fallback export complete (${ext.toUpperCase()}, ${(blob.size / 1024 / 1024).toFixed(2)} MB)`, 'ok');
+      addLog(`MediaRecorder export complete (${ext.toUpperCase()}, ${(blob.size / 1024 / 1024).toFixed(2)} MB${includeAudio ? ', with audio' : ''})`, 'ok');
       return true;
     }
 
@@ -1591,12 +1638,21 @@
       const res = RESOLUTION_PRESETS[currentConfig.video.preset];
       const fps = currentConfig.video.fps || 30;
       const totalFrames = currentConfig.video.durationInFrames;
+      const hasAudioTracks = (currentConfig.audio?.length || 0) > 0;
 
       try {
         const videoCodec = await pickSupportedH264Codec(res.width, res.height, fps);
-        const ok = videoCodec
-          ? await exportWithWebCodecs(res.width, res.height, fps, totalFrames, videoCodec)
-          : await exportWithMediaRecorder(res.width, res.height, fps, totalFrames);
+        const aacSupported = hasAudioTracks ? await checkAACSupport() : false;
+
+        let ok = false;
+        if (hasAudioTracks && !aacSupported) {
+          addLog('AudioEncoder (AAC) unavailable — switching to MediaRecorder (video + audio) so export is audible.', 'warn');
+          ok = await exportWithMediaRecorder(res.width, res.height, fps, totalFrames, true);
+        } else if (videoCodec) {
+          ok = await exportWithWebCodecs(res.width, res.height, fps, totalFrames, videoCodec, hasAudioTracks && aacSupported);
+        } else {
+          ok = await exportWithMediaRecorder(res.width, res.height, fps, totalFrames, hasAudioTracks);
+        }
 
         if (ok) {
           exportStatus.textContent = 'Done! Tap "Save Video" if download did not start.';
