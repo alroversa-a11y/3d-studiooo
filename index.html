@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>JSON 3D Video Studio (v3.0 Long-Form)</title>
+  <title>JSON 3D Video Studio (v3.0.1 Long-Form)</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -396,7 +396,7 @@
   <header>
     <div class="brand">
       <span>3D Video Studio</span>
-      <span class="badge">v3.0 Long-Form</span>
+      <span class="badge">v3.0.1 Long-Form</span>
     </div>
     <div class="header-actions">
       <select id="presetSelect" title="Demo Presets">
@@ -775,7 +775,7 @@
     };
 
     // =========================================================
-    // 3. CHUNKED DETERMINISTIC AUDIO ENGINE (15s Slices)
+    // 3. CHUNKED DETERMINISTIC AUDIO ENGINE (15s Slices + Safari Sync Unlock)
     // =========================================================
     const AUDIO_SAMPLE_RATE = 48000;
     const AUDIO_CHANNELS = 2;
@@ -784,8 +784,8 @@
     const audioAssets = new Map();
     let liveAudioCtx = null;
     let liveAudioSource = null;
-    let cachedMixBuffer = null;
-    let audioMixDirty = true;
+    let liveAudioSessionId = 0;
+    let liveSliceEndFrame = Infinity;
     let isMuted = false;
 
     function getLiveAudioContext() {
@@ -794,6 +794,26 @@
         liveAudioCtx = new Ctx({ sampleRate: AUDIO_SAMPLE_RATE });
       }
       return liveAudioCtx;
+    }
+
+    // Must run SYNCHRONOUSLY inside user tap/click before any await so iPad Safari unlocks audio
+    function unlockLiveAudioSync() {
+      try {
+        if (navigator.audioSession && 'type' in navigator.audioSession) {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch (_) {}
+      try {
+        const ctx = getLiveAudioContext();
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        const silentBuf = ctx.createBuffer(1, 1, ctx.sampleRate);
+        const primer = ctx.createBufferSource();
+        primer.buffer = silentBuf;
+        primer.connect(ctx.destination);
+        primer.start(0);
+      } catch (_) {}
     }
 
     function mulberry32(seed) {
@@ -964,7 +984,7 @@
       }
     }
 
-    // Renders a bounded [sliceStartSec, sliceEndSec) slice so RAM stays tiny on 20+ min videos
+    // Renders a bounded [sliceStartSec, sliceEndSec) slice so RAM stays tiny & startup is instant
     async function renderAudioSlice(cfg, fps, sliceStartSec, sliceDurSec) {
       const totalSamples = Math.max(1, Math.round(sliceDurSec * AUDIO_SAMPLE_RATE));
       const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -987,7 +1007,6 @@
           const itemEndSec = itemStartSec + itemDurSec;
           if (itemEndSec <= sliceStartSec || itemStartSec >= sliceEndSec) continue;
 
-          // If SFX starts inside this slice, schedule at local offset
           if (itemStartSec >= sliceStartSec) {
             scheduleProceduralSFX(offline, compressor, item, itemStartSec - sliceStartSec, itemDurSec);
           }
@@ -1017,17 +1036,9 @@
       return await offline.startRendering();
     }
 
-    async function renderMixedAudioBufferForPreview(cfg) {
-      const fps = cfg.video.fps || 30;
-      // Cap live preview mix to 60s to protect Safari RAM when previewing huge single scenes
-      const totalDur = Math.min((cfg.video.durationInFrames + 1) / fps, 60);
-      const rendered = await renderAudioSlice(cfg, fps, 0, totalDur);
-      cachedMixBuffer = rendered;
-      audioMixDirty = false;
-      return rendered;
-    }
-
     function stopLiveAudio() {
+      liveAudioSessionId++;
+      liveSliceEndFrame = Infinity;
       if (liveAudioSource) {
         try { liveAudioSource.stop(); } catch (_) {}
         try { liveAudioSource.disconnect(); } catch (_) {}
@@ -1035,25 +1046,33 @@
       }
     }
 
+    // Pre-renders only a lightweight 15-second preview slice starting from `frame`
     async function startLiveAudioAtFrame(frame) {
       stopLiveAudio();
       if (isMuted || !currentConfig || !(currentConfig.audio?.length > 0)) return;
+      const mySession = liveAudioSessionId;
       try {
         const ctx = getLiveAudioContext();
         if (ctx.state === 'suspended') await ctx.resume();
-        const mix = (audioMixDirty || !cachedMixBuffer)
-          ? await renderMixedAudioBufferForPreview(currentConfig)
-          : cachedMixBuffer;
 
         const fps = currentConfig.video.fps || 30;
-        const offsetSec = frame / fps;
-        if (offsetSec >= mix.duration) return;
+        const totalDurSec = (currentConfig.video.durationInFrames + 1) / fps;
+        const sliceStartSec = Math.max(0, frame / fps);
+        const remainingSec = totalDurSec - sliceStartSec;
+        if (remainingSec <= 0.01) return;
+
+        const sliceDurSec = Math.min(SLICE_SECONDS, remainingSec);
+        const sliceBuf = await renderAudioSlice(currentConfig, fps, sliceStartSec, sliceDurSec);
+
+        // Guard in case user paused or scrubbed while the 15s slice was rendering
+        if (mySession !== liveAudioSessionId || !isPlaying || isMuted) return;
 
         const src = ctx.createBufferSource();
-        src.buffer = mix;
+        src.buffer = sliceBuf;
         src.connect(ctx.destination);
-        src.start(0, offsetSec);
+        src.start(0);
         liveAudioSource = src;
+        liveSliceEndFrame = frame + Math.floor(sliceDurSec * fps);
       } catch (err) {
         addLog(`Live audio warning: ${err.message}`, 'warn');
       }
@@ -1181,7 +1200,6 @@
       validateSchema(cfg);
       if (!silent) stopLiveAudio();
       currentConfig = cfg;
-      audioMixDirty = true;
 
       scene.traverse((child) => {
         if (child.geometry) child.geometry.dispose();
@@ -1387,7 +1405,7 @@
     }
 
     // =========================================================
-    // 7. PLAYBACK & SCRUBBING
+    // 7. PLAYBACK & SCRUBBING (Rolling 15s Live Audio Slices)
     // =========================================================
     let currentFrame = 0;
     let isPlaying = false;
@@ -1411,6 +1429,9 @@
         if (currentFrame > currentConfig.video.durationInFrames) {
           currentFrame = 0;
           startLiveAudioAtFrame(0);
+        } else if (currentFrame >= liveSliceEndFrame) {
+          liveSliceEndFrame = Infinity;
+          startLiveAudioAtFrame(currentFrame);
         }
         document.getElementById('scrubber').value = currentFrame;
         evaluateFrame(currentFrame);
@@ -1423,11 +1444,20 @@
       isPlaying = !isPlaying;
       playBtn.textContent = isPlaying ? 'Pause' : 'Play';
       if (isPlaying) {
+        // 1. Unlock/resume AudioContext + 1-sample silent buffer SYNCHRONOUSLY inside tap gesture
+        unlockLiveAudioSync();
+
         if (currentFrame >= currentConfig.video.durationInFrames) currentFrame = 0;
         lastTick = 0;
         accumulator = 0;
+
+        // 2. Render lightweight 15s slice starting at current scrubber frame
         await startLiveAudioAtFrame(currentFrame);
-        requestAnimationFrame(tick);
+        if (isPlaying) {
+          lastTick = 0;
+          accumulator = 0;
+          requestAnimationFrame(tick);
+        }
       } else {
         stopLiveAudio();
       }
@@ -1446,8 +1476,12 @@
     muteBtn.addEventListener('click', () => {
       isMuted = !isMuted;
       muteBtn.textContent = isMuted ? 'Audio: OFF' : 'Audio: ON';
-      if (isMuted) stopLiveAudio();
-      else if (isPlaying) startLiveAudioAtFrame(currentFrame);
+      if (isMuted) {
+        stopLiveAudio();
+      } else if (isPlaying) {
+        unlockLiveAudioSync();
+        startLiveAudioAtFrame(currentFrame);
+      }
     });
 
     document.getElementById('scrubber').addEventListener('input', (e) => {
@@ -1648,7 +1682,6 @@
         await loadSceneFromConfig(ch.config, true, { width, height });
         const chFrames = ch.config.video.durationInFrames;
 
-        // Interleave Video + Audio in 15-second blocks
         for (let sliceStart = 0; sliceStart < chFrames; sliceStart += sliceFrames) {
           if (exportAborted || encoderError) break;
           const sliceEnd = Math.min(chFrames, sliceStart + sliceFrames);
@@ -1658,7 +1691,6 @@
           for (let f = sliceStart; f < sliceEnd; f++) {
             if (exportAborted || encoderError) break;
 
-            // Encoder backpressure: wait if A14 hardware queue > 8 frames
             while (videoEncoder.encodeQueueSize > 8 && !exportAborted && !encoderError) {
               await new Promise(r => setTimeout(r, 8));
             }
@@ -1675,7 +1707,6 @@
 
             globalFrame++;
 
-            // Update telemetry every 3 frames
             if (globalFrame % 3 === 0 || globalFrame === totalFramesAll) {
               const elapsedSec = (performance.now() - exportStartMs) / 1000;
               const encFps = globalFrame / Math.max(0.01, elapsedSec);
@@ -1722,7 +1753,7 @@
             }
 
             globalAudioSampleOffset += totalSamples;
-            sliceBuf = null; // Release AudioBuffer reference
+            sliceBuf = null;
           }
         }
       }
@@ -1826,7 +1857,7 @@
     // =========================================================
     const jsonEditor = document.getElementById('jsonEditor');
     const statusBadge = document.getElementById('statusBadge');
-    const chapterQueue = []; // { name, config }
+    const chapterQueue = [];
 
     function renderChapterQueue() {
       const list = document.getElementById('chapterList');
@@ -1967,7 +1998,6 @@
         const arrayBuf = await file.arrayBuffer();
         const audioBuf = await ctx.decodeAudioData(arrayBuf.slice(0));
         audioAssets.set(assetId, audioBuf);
-        audioMixDirty = true;
         renderAssetChips();
         addLog(`Loaded audio clip "${assetId}" (${audioBuf.duration.toFixed(2)}s)`, 'ok');
       } catch (err) {
@@ -2012,7 +2042,6 @@
             const audioBuf = await ctx.decodeAudioData(await blob.arrayBuffer());
             const assetId = `voice_${voiceCounter++}`;
             audioAssets.set(assetId, audioBuf);
-            audioMixDirty = true;
             renderAssetChips();
             addLog(`Recorded voiceover as "${assetId}" (${audioBuf.duration.toFixed(2)}s).`, 'ok');
           } catch (err) {
