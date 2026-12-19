@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>JSON 3D Video Studio (v2.0.1)</title>
+  <title>JSON 3D Video Studio (v3.0 Long-Form)</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -35,8 +35,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
+      gap: 8px;
+      padding: 9px 14px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
@@ -68,13 +68,13 @@
     /* Buttons & Inputs */
     button, select {
       font-family: inherit;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--text);
       background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px 12px;
+      padding: 7px 11px;
       cursor: pointer;
       touch-action: manipulation;
     }
@@ -116,7 +116,7 @@
     @media (max-width: 900px) {
       main {
         grid-template-columns: 1fr;
-        grid-template-rows: 46% 54%;
+        grid-template-rows: 45% 55%;
       }
     }
 
@@ -153,7 +153,7 @@
       position: absolute;
       top: 16px;
       left: 16px;
-      background: rgba(15, 23, 42, 0.8);
+      background: rgba(15, 23, 42, 0.82);
       border: 1px solid var(--border);
       padding: 4px 8px;
       border-radius: 6px;
@@ -169,7 +169,7 @@
       padding: 10px 14px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       flex-shrink: 0;
     }
     .timeline-row {
@@ -187,7 +187,7 @@
     input[type="range"] {
       width: 100%;
       accent-color: var(--accent);
-      height: 28px;
+      height: 26px;
       margin: 0;
     }
 
@@ -221,9 +221,15 @@
       font-size: 12px;
       color: var(--muted);
       gap: 8px;
+      flex-wrap: wrap;
+    }
+    .export-stats {
+      font-size: 11px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
     }
 
-    /* Right: Editor + Assets */
+    /* Right: Editor + Chapters + Assets */
     .editor-col {
       display: flex;
       flex-direction: column;
@@ -233,7 +239,7 @@
     .editor-toolbar {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       padding: 8px 12px;
       border-bottom: 1px solid var(--border);
       flex-wrap: wrap;
@@ -246,11 +252,53 @@
       border: none;
       padding: 12px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12.5px;
+      font-size: 12px;
       line-height: 1.45;
       resize: none;
       outline: none;
       min-height: 0;
+    }
+
+    /* Chapter Queue Strip */
+    .chapters-bar {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: #0d1424;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .chapters-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chapter-list {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      max-height: 68px;
+      overflow-y: auto;
+    }
+    .chapter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chapter-chip .ch-del {
+      color: var(--danger);
+      font-weight: 700;
+      padding: 0 2px;
     }
 
     /* Assets & Audio Bar */
@@ -260,7 +308,7 @@
       background: #0f172a;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
       font-size: 12px;
     }
     .assets-controls {
@@ -348,12 +396,17 @@
   <header>
     <div class="brand">
       <span>3D Video Studio</span>
-      <span class="badge">Schema v2.0.1 + Audio</span>
+      <span class="badge">v3.0 Long-Form</span>
     </div>
     <div class="header-actions">
       <select id="presetSelect" title="Demo Presets">
         <option value="studio">Demo: Studio Intro + SFX (16:9)</option>
         <option value="shorts">Demo: Glow Showcase + SFX (9:16)</option>
+      </select>
+      <select id="bitrateSelect" title="Export Bitrate / Quality">
+        <option value="3000000">Standard (3 Mbps)</option>
+        <option value="5000000" selected>High (5 Mbps)</option>
+        <option value="8000000">Ultra (8 Mbps)</option>
       </select>
       <button id="exportBtn" class="primary">Export MP4</button>
     </div>
@@ -369,7 +422,10 @@
 
       <div class="export-bar" id="exportBar">
         <div class="export-meta">
-          <span id="exportStatus">Preparing encoder...</span>
+          <div style="display:flex; flex-direction:column; gap:2px;">
+            <span id="exportStatus">Preparing encoder...</span>
+            <span id="exportStats" class="export-stats">Elapsed: 00:00 • ETA: --:-- • 0.0 fps</span>
+          </div>
           <div style="display:flex; gap:6px;">
             <a id="manualDownloadLink" style="display:none; text-decoration:none;">
               <button class="success" type="button">Save Video</button>
@@ -393,7 +449,7 @@
       </div>
     </section>
 
-    <!-- Right Column: JSON Editor, GLB & Audio Assets -->
+    <!-- Right Column: JSON Editor, Chapter Queue, GLB & Audio Assets -->
     <section class="editor-col">
       <div class="editor-toolbar">
         <button id="applyBtn" class="primary">Apply JSON</button>
@@ -404,6 +460,17 @@
 
       <textarea id="jsonEditor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
 
+      <!-- Multi-Chapter Queue for Long-Form Videos -->
+      <div class="chapters-bar">
+        <div class="chapters-header">
+          <button id="addChapterBtn" type="button" style="padding:5px 9px; font-size:11.5px;">+ Add Chapter</button>
+          <button id="clearChaptersBtn" type="button" class="danger" style="padding:5px 9px; font-size:11.5px; display:none;">Clear Queue</button>
+          <span id="chapterSummary" style="color:var(--muted); font-size:11.5px;">Queue empty (exports current editor scene)</span>
+        </div>
+        <div id="chapterList" class="chapter-list"></div>
+      </div>
+
+      <!-- GLB & Audio Uploads -->
       <div class="assets-bar">
         <div class="assets-controls">
           <label>
@@ -437,10 +504,10 @@
     import { FontLoader } from 'three/addons/loaders/FontLoader.js';
     import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
+    import { Muxer, ArrayBufferTarget, StreamTarget } from 'mp4-muxer';
 
     // =========================================================
-    // 1. ON-SCREEN LOGGER (No DevTools needed on iPad)
+    // 1. ON-SCREEN LOGGER & OPFS CLEANUP
     // =========================================================
     const logPanel = document.getElementById('logPanel');
     const logBody = document.getElementById('logBody');
@@ -475,8 +542,24 @@
     window.addEventListener('error', (e) => addLog(`Runtime Error: ${e.message}`, 'err'));
     window.addEventListener('unhandledrejection', (e) => addLog(`Promise Error: ${e.reason?.message || e.reason}`, 'err'));
 
+    async function cleanupOldOPFSFiles() {
+      if (!navigator.storage?.getDirectory) return;
+      try {
+        const root = await navigator.storage.getDirectory();
+        let removed = 0;
+        for await (const [name] of root.entries()) {
+          if (name.startsWith('3d-studio-tmp-')) {
+            await root.removeEntry(name);
+            removed++;
+          }
+        }
+        if (removed > 0) addLog(`Cleaned up ${removed} old OPFS temp file(s).`, 'info');
+      } catch (_) {}
+    }
+    cleanupOldOPFSFiles();
+
     // =========================================================
-    // 2. PRESETS & DEMO SCENES (v2.0 with Synced SFX)
+    // 2. PRESETS & DEMO SCENES
     // =========================================================
     const RESOLUTION_PRESETS = {
       '16:9-1080p': { width: 1920, height: 1080 },
@@ -487,7 +570,7 @@
 
     const DEMO_SCENES = {
       studio: {
-        version: "2.0",
+        version: "3.0",
         video: { preset: "16:9-720p", fps: 30, durationInFrames: 120 },
         background: { type: "gradient", top: "#0f172a", bottom: "#1e293b", grid: true },
         camera: {
@@ -513,6 +596,8 @@
           {
             id: "hero_torus",
             type: "torus",
+            visibleFrom: 0,
+            visibleTo: 120,
             params: { radius: 1.35, tube: 0.32 },
             position: [0, 1.1, 0],
             rotation: [0, 0, 0],
@@ -546,6 +631,8 @@
           {
             id: "accent_cone",
             type: "cone",
+            visibleFrom: 0,
+            visibleTo: 120,
             params: { radius: 0.55, height: 1.2, segments: 32 },
             position: [2.8, 0.6, -0.5],
             rotation: [0, 0, 0],
@@ -565,6 +652,8 @@
           {
             id: "title_text",
             type: "text",
+            visibleFrom: 20,
+            visibleTo: 120,
             params: { content: "3D STUDIO", size: 0.58, depth: 0.14, bevel: true },
             position: [0, -0.9, 0.4],
             rotation: [0, 0, 0],
@@ -589,7 +678,7 @@
         ]
       },
       shorts: {
-        version: "2.0",
+        version: "3.0",
         video: { preset: "9:16-720p", fps: 30, durationInFrames: 120 },
         background: { type: "gradient", top: "#1e1b4b", bottom: "#020617", grid: true },
         camera: {
@@ -686,12 +775,13 @@
     };
 
     // =========================================================
-    // 3. DETERMINISTIC AUDIO ENGINE (OfflineAudioContext + Live Sync)
+    // 3. CHUNKED DETERMINISTIC AUDIO ENGINE (15s Slices)
     // =========================================================
     const AUDIO_SAMPLE_RATE = 48000;
     const AUDIO_CHANNELS = 2;
+    const SLICE_SECONDS = 15;
     const AAC_SPECIFIC_CONFIG_48K_STEREO = new Uint8Array([0x11, 0x90]); // AAC-LC, 48kHz, 2ch
-    const audioAssets = new Map(); // assetId -> AudioBuffer
+    const audioAssets = new Map();
     let liveAudioCtx = null;
     let liveAudioSource = null;
     let cachedMixBuffer = null;
@@ -874,11 +964,9 @@
       }
     }
 
-    async function renderMixedAudioBuffer(cfg) {
-      const fps = cfg.video.fps || 30;
-      const totalDurationSec = (cfg.video.durationInFrames + 1) / fps;
-      const totalSamples = Math.max(1, Math.ceil(totalDurationSec * AUDIO_SAMPLE_RATE));
-
+    // Renders a bounded [sliceStartSec, sliceEndSec) slice so RAM stays tiny on 20+ min videos
+    async function renderAudioSlice(cfg, fps, sliceStartSec, sliceDurSec) {
+      const totalSamples = Math.max(1, Math.round(sliceDurSec * AUDIO_SAMPLE_RATE));
       const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       const offline = new OfflineCtx(AUDIO_CHANNELS, totalSamples, AUDIO_SAMPLE_RATE);
 
@@ -888,35 +976,52 @@
       compressor.ratio.value = 6;
       compressor.connect(offline.destination);
 
+      const sliceEndSec = sliceStartSec + sliceDurSec;
       const tracks = cfg.audio || [];
+
       for (const item of tracks) {
-        const startSec = Math.max(0, (item.startFrame || 0) / fps);
-        if (startSec >= totalDurationSec) continue;
+        const itemStartSec = Math.max(0, (item.startFrame || 0) / fps);
 
         if (item.type === 'sfx') {
-          const durSec = Math.max(0.03, (item.durationFrames || 15) / fps);
-          scheduleProceduralSFX(offline, compressor, item, startSec, durSec);
+          const itemDurSec = Math.max(0.03, (item.durationFrames || 15) / fps);
+          const itemEndSec = itemStartSec + itemDurSec;
+          if (itemEndSec <= sliceStartSec || itemStartSec >= sliceEndSec) continue;
+
+          // If SFX starts inside this slice, schedule at local offset
+          if (itemStartSec >= sliceStartSec) {
+            scheduleProceduralSFX(offline, compressor, item, itemStartSec - sliceStartSec, itemDurSec);
+          }
         } else if (item.type === 'clip') {
           const buf = audioAssets.get(item.assetId);
-          if (!buf) {
-            addLog(`Audio clip "${item.assetId}" not loaded yet—skipping in mix.`, 'warn');
-            continue;
-          }
+          if (!buf) continue;
+
+          const clipMaxDur = item.durationFrames ? (item.durationFrames / fps) : buf.duration;
+          const itemEndSec = itemStartSec + Math.min(clipMaxDur, buf.duration);
+          if (itemEndSec <= sliceStartSec || itemStartSec >= sliceEndSec) continue;
+
+          const playAtLocal = Math.max(0, itemStartSec - sliceStartSec);
+          const clipOffset = Math.max(0, sliceStartSec - itemStartSec);
+          const remainingClip = Math.min(clipMaxDur, buf.duration) - clipOffset;
+          const playDur = Math.min(remainingClip, sliceDurSec - playAtLocal);
+          if (playDur <= 0.005) continue;
+
           const src = offline.createBufferSource();
           src.buffer = buf;
           const gain = offline.createGain();
           gain.gain.value = Math.max(0, Math.min(2, item.volume ?? 1.0));
           src.connect(gain).connect(compressor);
-
-          const maxPlaySec = totalDurationSec - startSec;
-          const durSec = item.durationFrames
-            ? Math.min(item.durationFrames / fps, maxPlaySec)
-            : maxPlaySec;
-          src.start(startSec, 0, Math.max(0.01, durSec));
+          src.start(playAtLocal, clipOffset, playDur);
         }
       }
 
-      const rendered = await offline.startRendering();
+      return await offline.startRendering();
+    }
+
+    async function renderMixedAudioBufferForPreview(cfg) {
+      const fps = cfg.video.fps || 30;
+      // Cap live preview mix to 60s to protect Safari RAM when previewing huge single scenes
+      const totalDur = Math.min((cfg.video.durationInFrames + 1) / fps, 60);
+      const rendered = await renderAudioSlice(cfg, fps, 0, totalDur);
       cachedMixBuffer = rendered;
       audioMixDirty = false;
       return rendered;
@@ -937,11 +1042,12 @@
         const ctx = getLiveAudioContext();
         if (ctx.state === 'suspended') await ctx.resume();
         const mix = (audioMixDirty || !cachedMixBuffer)
-          ? await renderMixedAudioBuffer(currentConfig)
+          ? await renderMixedAudioBufferForPreview(currentConfig)
           : cachedMixBuffer;
 
         const fps = currentConfig.video.fps || 30;
-        const offsetSec = Math.min(frame / fps, Math.max(0, mix.duration - 0.01));
+        const offsetSec = frame / fps;
+        if (offsetSec >= mix.duration) return;
 
         const src = ctx.createBufferSource();
         src.buffer = mix;
@@ -949,7 +1055,7 @@
         src.start(0, offsetSec);
         liveAudioSource = src;
       } catch (err) {
-        addLog(`Live audio playback warning: ${err.message}`, 'warn');
+        addLog(`Live audio warning: ${err.message}`, 'warn');
       }
     }
 
@@ -1071,9 +1177,9 @@
       }
     }
 
-    async function loadSceneFromConfig(cfg) {
+    async function loadSceneFromConfig(cfg, silent = false, forceRes = null) {
       validateSchema(cfg);
-      stopLiveAudio();
+      if (!silent) stopLiveAudio();
       currentConfig = cfg;
       audioMixDirty = true;
 
@@ -1088,11 +1194,13 @@
       scene = new THREE.Scene();
       objectMap.clear();
 
-      const res = RESOLUTION_PRESETS[cfg.video.preset];
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(res.width, res.height, false);
-      const audioCount = (cfg.audio || []).length;
-      document.getElementById('resPill').textContent = `${res.width} × ${res.height} • ${cfg.video.fps || 30} fps • ${audioCount} audio`;
+      const res = forceRes || RESOLUTION_PRESETS[cfg.video.preset];
+      if (!silent) {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(res.width, res.height, false);
+        const audioCount = (cfg.audio || []).length;
+        document.getElementById('resPill').textContent = `${res.width} × ${res.height} • ${cfg.video.fps || 30} fps • ${audioCount} audio`;
+      }
 
       const bg = cfg.background || { type: 'solid', color: '#0f172a' };
       if (bg.type === 'gradient') {
@@ -1140,7 +1248,7 @@
           if (cached) {
             obj = cached.clone(true);
           } else {
-            addLog(`GLB asset "${p.assetId}" not uploaded yet—showing placeholder box.`, 'warn');
+            if (!silent) addLog(`GLB asset "${p.assetId}" not uploaded yet—showing placeholder box.`, 'warn');
             obj = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), buildMaterial({ color: '#f59e0b' }, hasOpacityAnim));
           }
         } else {
@@ -1189,18 +1297,20 @@
         }
       }
 
-      const scrubber = document.getElementById('scrubber');
-      scrubber.max = cfg.video.durationInFrames;
-      currentFrame = Math.min(currentFrame, cfg.video.durationInFrames);
-      scrubber.value = currentFrame;
-      evaluateFrame(currentFrame);
-      addLog(`Scene applied (${cfg.objects.length} objects, ${audioCount} audio events, ${cfg.video.durationInFrames} frames)`, 'ok');
+      if (!silent) {
+        const scrubber = document.getElementById('scrubber');
+        scrubber.max = cfg.video.durationInFrames;
+        currentFrame = Math.min(currentFrame, cfg.video.durationInFrames);
+        scrubber.value = currentFrame;
+        evaluateFrame(currentFrame);
+        addLog(`Scene applied (${cfg.objects.length} objects, ${(cfg.audio || []).length} audio events, ${cfg.video.durationInFrames} frames)`, 'ok');
+      }
     }
 
     // =========================================================
-    // 6. DETERMINISTIC FRAME EVALUATOR
+    // 6. DETERMINISTIC FRAME EVALUATOR (with visibleFrom / visibleTo)
     // =========================================================
-    function evaluateFrame(frame) {
+    function evaluateFrame(frame, updateUI = true) {
       if (!currentConfig) return;
 
       const camCfg = currentConfig.camera || { fov: 45, position: [0, 2, 8], lookAt: [0, 0, 0] };
@@ -1225,6 +1335,12 @@
 
       const DEG = Math.PI / 180;
       for (const { obj, def } of objectMap.values()) {
+        const vFrom = def.visibleFrom ?? -Infinity;
+        const vTo = def.visibleTo ?? Infinity;
+        const isVis = frame >= vFrom && frame <= vTo;
+        obj.visible = isVis;
+        if (!isVis) continue;
+
         let pos = def.position || [0, 0, 0];
         let rot = def.rotation || [0, 0, 0];
         let scl = def.scale || [1, 1, 1];
@@ -1263,13 +1379,15 @@
 
       renderer.render(scene, camera);
 
-      const fps = currentConfig.video.fps || 30;
-      const secs = (frame / fps).toFixed(2);
-      document.getElementById('frameReadout').textContent = `Frame ${frame} / ${currentConfig.video.durationInFrames} (${secs}s)`;
+      if (updateUI) {
+        const fps = currentConfig.video.fps || 30;
+        const secs = (frame / fps).toFixed(2);
+        document.getElementById('frameReadout').textContent = `Frame ${frame} / ${currentConfig.video.durationInFrames} (${secs}s)`;
+      }
     }
 
     // =========================================================
-    // 7. PLAYBACK & SCRUBBING (Synced with Live Audio)
+    // 7. PLAYBACK & SCRUBBING
     // =========================================================
     let currentFrame = 0;
     let isPlaying = false;
@@ -1341,12 +1459,14 @@
     });
 
     // =========================================================
-    // 8. MP4 EXPORT (WebCodecs w/ AAC Fix + Audible MediaRecorder Fallback)
+    // 8. LONG-FORM OPFS STREAMED MP4 EXPORT (v3.0)
     // =========================================================
     let exportAborted = false;
+    let lastDownloadUrl = null;
     const exportBtn = document.getElementById('exportBtn');
     const exportBar = document.getElementById('exportBar');
     const exportStatus = document.getElementById('exportStatus');
+    const exportStats = document.getElementById('exportStats');
     const progressFill = document.getElementById('progressFill');
     const manualDownloadLink = document.getElementById('manualDownloadLink');
 
@@ -1355,18 +1475,19 @@
       addLog('Export cancelled by user.', 'warn');
     });
 
-    async function pickSupportedH264Codec(width, height, fps) {
+    function fmtTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '--:--';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    async function pickSupportedH264Codec(width, height, fps, bitrate) {
       if (typeof VideoEncoder === 'undefined') return null;
       const candidates = ['avc1.640028', 'avc1.4d002a', 'avc1.42001f'];
       for (const codec of candidates) {
         try {
-          const support = await VideoEncoder.isConfigSupported({
-            codec,
-            width,
-            height,
-            bitrate: width >= 1920 ? 8_000_000 : 4_500_000,
-            framerate: fps
-          });
+          const support = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate, framerate: fps });
           if (support.supported) return codec;
         } catch (_) {}
       }
@@ -1388,8 +1509,10 @@
       }
     }
 
-    function deliverDownload(blob, filename) {
-      const url = URL.createObjectURL(blob);
+    function deliverDownload(fileOrBlob, filename) {
+      if (lastDownloadUrl) URL.revokeObjectURL(lastDownloadUrl);
+      const url = URL.createObjectURL(fileOrBlob);
+      lastDownloadUrl = url;
       manualDownloadLink.href = url;
       manualDownloadLink.download = filename;
       manualDownloadLink.style.display = 'inline-block';
@@ -1402,21 +1525,66 @@
       a.remove();
     }
 
-    async function exportWithWebCodecs(width, height, fps, totalFrames, videoCodec, useAudio) {
-      let mixedAudioBuffer = null;
+    async function createOPFSStreamTarget() {
+      if (!navigator.storage?.getDirectory) return null;
+      try {
+        const root = await navigator.storage.getDirectory();
+        const fileName = `3d-studio-tmp-${Date.now()}.mp4`;
+        const fileHandle = await root.getFileHandle(fileName, { create: true });
+        if (typeof fileHandle.createWritable !== 'function') return null;
+        const writable = await fileHandle.createWritable();
 
-      if (useAudio) {
-        exportStatus.textContent = 'Mixing offline audio (48kHz stereo)...';
-        mixedAudioBuffer = await renderMixedAudioBuffer(currentConfig);
-        addLog('AudioEncoder (mp4a.40.2) active — applying explicit 2-byte AAC-LC AudioSpecificConfig [0x11, 0x90].', 'ok');
+        let writeChain = Promise.resolve();
+        let writeError = null;
+
+        const target = new StreamTarget({
+          onData: (data, position) => {
+            const copy = new Uint8Array(data);
+            writeChain = writeChain.then(async () => {
+              if (writeError) return;
+              await writable.write({ type: 'write', position, data: copy });
+            }).catch((err) => {
+              writeError = err;
+              addLog(`OPFS write error: ${err.message}`, 'err');
+            });
+          }
+        });
+
+        return {
+          target,
+          fileHandle,
+          finish: async () => {
+            await writeChain;
+            if (writeError) throw writeError;
+            await writable.close();
+            return await fileHandle.getFile();
+          },
+          abort: async () => {
+            try { await writable.close(); } catch (_) {}
+            try { await root.removeEntry(fileName); } catch (_) {}
+          }
+        };
+      } catch (err) {
+        addLog(`OPFS unavailable (${err.message}) — falling back to in-memory ArrayBufferTarget.`, 'warn');
+        return null;
       }
+    }
 
-      addLog(`Starting WebCodecs MP4 export (${width}x${height} @ ${fps}fps, ${videoCodec}${useAudio ? ' + AAC' : ''})`, 'info');
+    async function exportLongFormWebCodecs(chapters, width, height, fps, bitrate, videoCodec, useAudio) {
+      const totalFramesAll = chapters.reduce((sum, ch) => sum + ch.config.video.durationInFrames, 0);
+      const opfs = await createOPFSStreamTarget();
+
+      addLog(
+        `Starting v3.0 export: ${chapters.length} chapter(s), ${totalFramesAll} frames (${fmtTime(totalFramesAll / fps)}) | ` +
+        `${width}x${height} @ ${fps}fps, ${(bitrate / 1e6).toFixed(0)} Mbps | ` +
+        `Storage: ${opfs ? 'OPFS Disk Stream' : 'In-Memory'} | Audio: ${useAudio ? 'AAC 48kHz (15s slices)' : 'None'}`,
+        'info'
+      );
 
       const muxerConfig = {
-        target: new ArrayBufferTarget(),
+        target: opfs ? opfs.target : new ArrayBufferTarget(),
         video: { codec: 'avc', width, height },
-        fastStart: 'in-memory'
+        fastStart: opfs ? false : 'in-memory'
       };
       if (useAudio) {
         muxerConfig.audio = {
@@ -1432,14 +1600,7 @@
         output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
         error: (e) => { encoderError = e; addLog(`VideoEncoder error: ${e.message}`, 'err'); }
       });
-
-      videoEncoder.configure({
-        codec: videoCodec,
-        width,
-        height,
-        bitrate: width >= 1920 ? 8_000_000 : 4_500_000,
-        framerate: fps
-      });
+      videoEncoder.configure({ codec: videoCodec, width, height, bitrate, framerate: fps });
 
       let audioEncoder = null;
       let firstAudioChunk = true;
@@ -1448,7 +1609,7 @@
           output: (chunk, meta) => {
             if (firstAudioChunk) {
               firstAudioChunk = false;
-              const fixedMeta = {
+              muxer.addAudioChunk(chunk, {
                 ...(meta || {}),
                 decoderConfig: {
                   ...(meta?.decoderConfig || {}),
@@ -1457,8 +1618,7 @@
                   numberOfChannels: AUDIO_CHANNELS,
                   description: AAC_SPECIFIC_CONFIG_48K_STEREO
                 }
-              };
-              muxer.addAudioChunk(chunk, fixedMeta);
+              });
             } else {
               muxer.addAudioChunk(chunk, meta);
             }
@@ -1475,65 +1635,106 @@
 
       renderer.setPixelRatio(1);
       renderer.setSize(width, height, false);
+
       const frameDurationUs = Math.round(1_000_000 / fps);
+      const sliceFrames = fps * SLICE_SECONDS;
+      const exportStartMs = performance.now();
+      let globalFrame = 0;
+      let globalAudioSampleOffset = 0;
 
-      for (let f = 0; f <= totalFrames; f++) {
+      for (let cIdx = 0; cIdx < chapters.length; cIdx++) {
         if (exportAborted || encoderError) break;
+        const ch = chapters[cIdx];
+        await loadSceneFromConfig(ch.config, true, { width, height });
+        const chFrames = ch.config.video.durationInFrames;
 
-        evaluateFrame(f);
-        const vf = new VideoFrame(canvas, {
-          timestamp: f * frameDurationUs,
-          duration: frameDurationUs
-        });
-
-        const keyFrame = f % (fps * 2) === 0;
-        videoEncoder.encode(vf, { keyFrame });
-        vf.close();
-
-        const pct = Math.round((f / totalFrames) * (useAudio ? 85 : 100));
-        progressFill.style.width = `${pct}%`;
-        exportStatus.textContent = `Encoding video frame ${f} / ${totalFrames} (${pct}%)`;
-        await new Promise(r => setTimeout(r, 0));
-      }
-
-      if (useAudio && !exportAborted && !encoderError && mixedAudioBuffer) {
-        exportStatus.textContent = 'Encoding AAC audio track...';
-        const ch0 = mixedAudioBuffer.getChannelData(0);
-        const ch1 = mixedAudioBuffer.numberOfChannels > 1 ? mixedAudioBuffer.getChannelData(1) : ch0;
-        const totalSamples = mixedAudioBuffer.length;
-        const chunkSize = 4096;
-
-        for (let offset = 0; offset < totalSamples; offset += chunkSize) {
+        // Interleave Video + Audio in 15-second blocks
+        for (let sliceStart = 0; sliceStart < chFrames; sliceStart += sliceFrames) {
           if (exportAborted || encoderError) break;
-          const count = Math.min(chunkSize, totalSamples - offset);
-          const planar = new Float32Array(count * AUDIO_CHANNELS);
-          planar.set(ch0.subarray(offset, offset + count), 0);
-          planar.set(ch1.subarray(offset, offset + count), count);
+          const sliceEnd = Math.min(chFrames, sliceStart + sliceFrames);
+          const sliceCount = sliceEnd - sliceStart;
 
-          const audioData = new AudioData({
-            format: 'f32-planar',
-            sampleRate: AUDIO_SAMPLE_RATE,
-            numberOfFrames: count,
-            numberOfChannels: AUDIO_CHANNELS,
-            timestamp: Math.round((offset / AUDIO_SAMPLE_RATE) * 1_000_000),
-            data: planar
-          });
+          // 1) Encode Video Slice with Backpressure Guard
+          for (let f = sliceStart; f < sliceEnd; f++) {
+            if (exportAborted || encoderError) break;
 
-          audioEncoder.encode(audioData);
-          audioData.close();
+            // Encoder backpressure: wait if A14 hardware queue > 8 frames
+            while (videoEncoder.encodeQueueSize > 8 && !exportAborted && !encoderError) {
+              await new Promise(r => setTimeout(r, 8));
+            }
 
-          const audioPct = 85 + Math.round(((offset + count) / totalSamples) * 14);
-          progressFill.style.width = `${audioPct}%`;
+            evaluateFrame(f, false);
+            const vf = new VideoFrame(canvas, {
+              timestamp: globalFrame * frameDurationUs,
+              duration: frameDurationUs
+            });
+
+            const keyFrame = globalFrame % (fps * 2) === 0;
+            videoEncoder.encode(vf, { keyFrame });
+            vf.close();
+
+            globalFrame++;
+
+            // Update telemetry every 3 frames
+            if (globalFrame % 3 === 0 || globalFrame === totalFramesAll) {
+              const elapsedSec = (performance.now() - exportStartMs) / 1000;
+              const encFps = globalFrame / Math.max(0.01, elapsedSec);
+              const etaSec = (totalFramesAll - globalFrame) / Math.max(0.01, encFps);
+              const pct = Math.min(99, Math.round((globalFrame / totalFramesAll) * 100));
+              progressFill.style.width = `${pct}%`;
+              exportStatus.textContent = `Ch ${cIdx + 1}/${chapters.length} • Frame ${globalFrame} / ${totalFramesAll} (${pct}%)`;
+              exportStats.textContent = `Elapsed: ${fmtTime(elapsedSec)} • ETA: ${fmtTime(etaSec)} • ${encFps.toFixed(1)} fps`;
+              await new Promise(r => setTimeout(r, 0));
+            }
+          }
+
+          // 2) Render & Encode Matching 15s Audio Slice, then release RAM immediately
+          if (useAudio && !exportAborted && !encoderError) {
+            const sliceStartSec = sliceStart / fps;
+            const sliceDurSec = sliceCount / fps;
+            let sliceBuf = await renderAudioSlice(ch.config, fps, sliceStartSec, sliceDurSec);
+
+            const ch0 = sliceBuf.getChannelData(0);
+            const ch1 = sliceBuf.numberOfChannels > 1 ? sliceBuf.getChannelData(1) : ch0;
+            const totalSamples = sliceBuf.length;
+            const chunkSize = 4096;
+
+            for (let offset = 0; offset < totalSamples; offset += chunkSize) {
+              if (exportAborted || encoderError) break;
+              while (audioEncoder.encodeQueueSize > 16 && !exportAborted && !encoderError) {
+                await new Promise(r => setTimeout(r, 5));
+              }
+              const count = Math.min(chunkSize, totalSamples - offset);
+              const planar = new Float32Array(count * AUDIO_CHANNELS);
+              planar.set(ch0.subarray(offset, offset + count), 0);
+              planar.set(ch1.subarray(offset, offset + count), count);
+
+              const audioData = new AudioData({
+                format: 'f32-planar',
+                sampleRate: AUDIO_SAMPLE_RATE,
+                numberOfFrames: count,
+                numberOfChannels: AUDIO_CHANNELS,
+                timestamp: Math.round(((globalAudioSampleOffset + offset) / AUDIO_SAMPLE_RATE) * 1_000_000),
+                data: planar
+              });
+              audioEncoder.encode(audioData);
+              audioData.close();
+            }
+
+            globalAudioSampleOffset += totalSamples;
+            sliceBuf = null; // Release AudioBuffer reference
+          }
         }
       }
 
       if (exportAborted || encoderError) {
         try { videoEncoder.close(); } catch (_) {}
         try { audioEncoder?.close(); } catch (_) {}
+        if (opfs) await opfs.abort();
         return false;
       }
 
-      exportStatus.textContent = 'Finalizing MP4...';
+      exportStatus.textContent = 'Flushing encoders & finalizing MP4...';
       await videoEncoder.flush();
       videoEncoder.close();
       if (audioEncoder) {
@@ -1542,85 +1743,18 @@
       }
       muxer.finalize();
 
+      let outputFile;
+      if (opfs) {
+        outputFile = await opfs.finish();
+      } else {
+        outputFile = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+      }
+
       progressFill.style.width = '100%';
-      const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
-      deliverDownload(blob, `3d-studio-v2-${Date.now()}.mp4`);
-      addLog(`MP4 export complete (${(blob.size / 1024 / 1024).toFixed(2)} MB${useAudio ? ', with AAC audio' : ', video-only'})`, 'ok');
-      return true;
-    }
-
-    async function exportWithMediaRecorder(width, height, fps, totalFrames, includeAudio) {
-      addLog(`Using MediaRecorder fallback (${includeAudio ? 'video + synced audio' : 'video-only'}).`, 'warn');
-      renderer.setPixelRatio(1);
-      renderer.setSize(width, height, false);
-
-      const videoStream = canvas.captureStream(fps);
-      const tracks = [...videoStream.getVideoTracks()];
-      let audioSrc = null;
-
-      if (includeAudio) {
-        exportStatus.textContent = 'Mixing offline audio for MediaRecorder...';
-        const mixedBuf = await renderMixedAudioBuffer(currentConfig);
-        const ctx = getLiveAudioContext();
-        if (ctx.state === 'suspended') await ctx.resume();
-
-        const dest = ctx.createMediaStreamDestination();
-        audioSrc = ctx.createBufferSource();
-        audioSrc.buffer = mixedBuf;
-        audioSrc.connect(dest);
-        tracks.push(...dest.stream.getAudioTracks());
-      }
-
-      const combinedStream = new MediaStream(tracks);
-      const mimeCandidates = [
-        'video/mp4;codecs=avc1,mp4a.40.2',
-        'video/mp4',
-        'video/webm;codecs=vp8,opus',
-        'video/webm'
-      ];
-      const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
-      const recorder = mimeType
-        ? new MediaRecorder(combinedStream, { mimeType })
-        : new MediaRecorder(combinedStream);
-
-      const chunks = [];
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-      const done = new Promise(resolve => { recorder.onstop = resolve; });
-
-      evaluateFrame(0);
-      recorder.start();
-      if (audioSrc) audioSrc.start(0);
-
-      const startTime = performance.now();
-      for (let f = 0; f <= totalFrames; f++) {
-        if (exportAborted) break;
-        evaluateFrame(f);
-        const pct = Math.round((f / totalFrames) * 100);
-        progressFill.style.width = `${pct}%`;
-        exportStatus.textContent = `Recording frame ${f} / ${totalFrames} (${pct}%)`;
-
-        const targetTime = startTime + ((f + 1) / fps) * 1000;
-        const waitMs = targetTime - performance.now();
-        if (waitMs > 0) {
-          await new Promise(r => setTimeout(r, waitMs));
-        } else {
-          await new Promise(r => setTimeout(r, 0));
-        }
-      }
-
-      if (audioSrc) {
-        try { audioSrc.stop(); } catch (_) {}
-        try { audioSrc.disconnect(); } catch (_) {}
-      }
-      if (recorder.state !== 'inactive') recorder.stop();
-      await done;
-
-      if (exportAborted) return false;
-      const finalType = recorder.mimeType || mimeType || 'video/mp4';
-      const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
-      const blob = new Blob(chunks, { type: finalType });
-      deliverDownload(blob, `3d-studio-v2-${Date.now()}.${ext}`);
-      addLog(`MediaRecorder export complete (${ext.toUpperCase()}, ${(blob.size / 1024 / 1024).toFixed(2)} MB${includeAudio ? ', with audio' : ''})`, 'ok');
+      const totalElapsed = (performance.now() - exportStartMs) / 1000;
+      exportStats.textContent = `Completed in ${fmtTime(totalElapsed)} • ${(outputFile.size / 1024 / 1024).toFixed(2)} MB`;
+      deliverDownload(outputFile, `3d-studio-v3-${Date.now()}.mp4`);
+      addLog(`Export complete (${(outputFile.size / 1024 / 1024).toFixed(2)} MB in ${fmtTime(totalElapsed)})`, 'ok');
       return true;
     }
 
@@ -1634,25 +1768,41 @@
       manualDownloadLink.style.display = 'none';
       exportBar.classList.add('active');
       progressFill.style.width = '0%';
+      exportStats.textContent = 'Elapsed: 00:00 • ETA: --:-- • 0.0 fps';
 
-      const res = RESOLUTION_PRESETS[currentConfig.video.preset];
-      const fps = currentConfig.video.fps || 30;
-      const totalFrames = currentConfig.video.durationInFrames;
-      const hasAudioTracks = (currentConfig.audio?.length || 0) > 0;
+      const chaptersToExport = chapterQueue.length > 0
+        ? chapterQueue
+        : [{ name: 'Current Scene', config: currentConfig }];
+
+      const masterCfg = chaptersToExport[0].config;
+      const res = RESOLUTION_PRESETS[masterCfg.video.preset];
+      const fps = masterCfg.video.fps || 30;
+      const bitrate = parseInt(document.getElementById('bitrateSelect').value, 10) || 5_000_000;
+      const hasAnyAudio = chaptersToExport.some(ch => (ch.config.audio?.length || 0) > 0);
+
+      let wakeLock = null;
+      if (navigator.wakeLock?.request) {
+        try {
+          wakeLock = await navigator.wakeLock.request('screen');
+          addLog('Screen Wake Lock acquired for uninterrupted export.', 'info');
+        } catch (_) {}
+      }
+
+      const savedEditorConfig = currentConfig;
 
       try {
-        const videoCodec = await pickSupportedH264Codec(res.width, res.height, fps);
-        const aacSupported = hasAudioTracks ? await checkAACSupport() : false;
-
-        let ok = false;
-        if (hasAudioTracks && !aacSupported) {
-          addLog('AudioEncoder (AAC) unavailable — switching to MediaRecorder (video + audio) so export is audible.', 'warn');
-          ok = await exportWithMediaRecorder(res.width, res.height, fps, totalFrames, true);
-        } else if (videoCodec) {
-          ok = await exportWithWebCodecs(res.width, res.height, fps, totalFrames, videoCodec, hasAudioTracks && aacSupported);
-        } else {
-          ok = await exportWithMediaRecorder(res.width, res.height, fps, totalFrames, hasAudioTracks);
+        const videoCodec = await pickSupportedH264Codec(res.width, res.height, fps, bitrate);
+        if (!videoCodec) {
+          throw new Error('WebCodecs VideoEncoder (H.264) is not supported in this browser.');
         }
+        const aacSupported = hasAnyAudio ? await checkAACSupport() : false;
+        if (hasAnyAudio && !aacSupported) {
+          addLog('AudioEncoder (AAC) unavailable — exporting video-only.', 'warn');
+        }
+
+        const ok = await exportLongFormWebCodecs(
+          chaptersToExport, res.width, res.height, fps, bitrate, videoCodec, hasAnyAudio && aacSupported
+        );
 
         if (ok) {
           exportStatus.textContent = 'Done! Tap "Save Video" if download did not start.';
@@ -1663,18 +1813,75 @@
         addLog(`Export failed: ${err.message}`, 'err');
         exportStatus.textContent = 'Export failed — check Console Log below.';
       } finally {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(res.width, res.height, false);
-        evaluateFrame(currentFrame);
+        if (wakeLock) {
+          try { await wakeLock.release(); } catch (_) {}
+        }
+        await loadSceneFromConfig(savedEditorConfig, false);
         exportBtn.disabled = false;
       }
     });
 
     // =========================================================
-    // 9. EDITOR, PRESETS, GLB, AUDIO UPLOAD & VOICEOVER RECORDER
+    // 9. MULTI-CHAPTER QUEUE, EDITOR, GLB & AUDIO ASSETS
     // =========================================================
     const jsonEditor = document.getElementById('jsonEditor');
     const statusBadge = document.getElementById('statusBadge');
+    const chapterQueue = []; // { name, config }
+
+    function renderChapterQueue() {
+      const list = document.getElementById('chapterList');
+      const summary = document.getElementById('chapterSummary');
+      const clearBtn = document.getElementById('clearChaptersBtn');
+      list.innerHTML = '';
+
+      if (chapterQueue.length === 0) {
+        clearBtn.style.display = 'none';
+        summary.textContent = 'Queue empty (exports current editor scene)';
+        exportBtn.textContent = 'Export MP4';
+        return;
+      }
+
+      clearBtn.style.display = 'inline-block';
+      const fps = chapterQueue[0].config.video.fps || 30;
+      const totalFrames = chapterQueue.reduce((s, c) => s + c.config.video.durationInFrames, 0);
+      summary.textContent = `${chapterQueue.length} chapter(s) • Total ${fmtTime(totalFrames / fps)} (${totalFrames} frames)`;
+      exportBtn.textContent = `Export All (${chapterQueue.length} Ch)`;
+
+      chapterQueue.forEach((ch, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'chapter-chip';
+        const dur = (ch.config.video.durationInFrames / (ch.config.video.fps || 30)).toFixed(1);
+        chip.innerHTML = `<span>Ch ${idx + 1} (${dur}s)</span><span class="ch-del" title="Remove">×</span>`;
+        chip.addEventListener('click', (e) => {
+          if (e.target.classList.contains('ch-del')) {
+            chapterQueue.splice(idx, 1);
+            renderChapterQueue();
+          } else {
+            jsonEditor.value = JSON.stringify(ch.config, null, 2);
+            applyEditorJSON();
+          }
+        });
+        list.appendChild(chip);
+      });
+    }
+
+    document.getElementById('addChapterBtn').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(jsonEditor.value);
+        validateSchema(parsed);
+        chapterQueue.push({ name: `Chapter ${chapterQueue.length + 1}`, config: parsed });
+        renderChapterQueue();
+        addLog(`Added Chapter ${chapterQueue.length} (${parsed.video.durationInFrames} frames) to export queue.`, 'ok');
+      } catch (err) {
+        addLog(`Cannot add chapter — invalid JSON: ${err.message}`, 'err');
+      }
+    });
+
+    document.getElementById('clearChaptersBtn').addEventListener('click', () => {
+      chapterQueue.length = 0;
+      renderChapterQueue();
+      addLog('Cleared chapter queue.', 'info');
+    });
 
     function renderAssetChips() {
       const list = document.getElementById('assetList');
@@ -1750,7 +1957,7 @@
       e.target.value = '';
     });
 
-    // Audio File Upload (.mp3 / .wav / .m4a)
+    // Audio File Upload
     document.getElementById('audioInput').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1807,7 +2014,7 @@
             audioAssets.set(assetId, audioBuf);
             audioMixDirty = true;
             renderAssetChips();
-            addLog(`Recorded voiceover as "${assetId}" (${audioBuf.duration.toFixed(2)}s). Reference it in JSON with type: "clip", assetId: "${assetId}".`, 'ok');
+            addLog(`Recorded voiceover as "${assetId}" (${audioBuf.duration.toFixed(2)}s).`, 'ok');
           } catch (err) {
             addLog(`Voiceover decode failed: ${err.message}`, 'err');
           }
@@ -1822,7 +2029,7 @@
       }
     });
 
-    // Boot with default v2.0 preset
+    // Boot with default v3.0 preset
     jsonEditor.value = JSON.stringify(DEMO_SCENES.studio, null, 2);
     applyEditorJSON();
   </script>
