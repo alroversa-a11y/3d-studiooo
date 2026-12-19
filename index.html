@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JSON 3D Video Studio (v2.0)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --success: #4ade80;
+      --warn: #fbbf24;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+    }
+    .badge {
+      font-size: 11px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons & Inputs */
+    button, select {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:active { transform: scale(0.98); }
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+    button.danger {
+      background: rgba(248, 113, 113, 0.15);
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+    button.recording {
+      background: #dc2626;
+      color: #fff;
+      border-color: #f87171;
+      animation: pulseRec 1.1s infinite;
+    }
+    @keyframes pulseRec {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+    button.success {
+      background: rgba(74, 222, 128, 0.15);
+      color: var(--success);
+      border-color: rgba(74, 222, 128, 0.4);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Main Split Layout */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 46% 54%;
+      }
+    }
+
+    /* Left: Stage + Timeline */
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      min-height: 0;
+      background: #020617;
+    }
+    @media (max-width: 900px) {
+      .stage-col { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    .canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    #previewCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      background: #000;
+      display: block;
+    }
+    .res-pill {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* Timeline Bar */
+    .timeline {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .timeline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .frame-readout {
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 28px;
+      margin: 0;
+    }
+
+    /* Export Progress Banner */
+    .export-bar {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 14px;
+      background: #0f172a;
+      border-top: 1px solid var(--border);
+    }
+    .export-bar.active { display: flex; }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--panel-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+    .export-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      gap: 8px;
+    }
+
+    /* Right: Editor + Assets */
+    .editor-col {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--panel);
+    }
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    #jsonEditor {
+      flex: 1;
+      width: 100%;
+      background: #0b1120;
+      color: #e2e8f0;
+      border: none;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.45;
+      resize: none;
+      outline: none;
+      min-height: 0;
+    }
+
+    /* Assets & Audio Bar */
+    .assets-bar {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+    }
+    .assets-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .upload-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-block;
+    }
+    .asset-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .asset-chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--accent);
+    }
+    .asset-chip.audio-chip {
+      color: var(--purple);
+      border-color: rgba(192, 132, 252, 0.35);
+    }
+
+    /* Collapsible Log / Error Console */
+    .log-panel {
+      border-top: 1px solid var(--border);
+      background: #090d16;
+      flex-shrink: 0;
+    }
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .log-body {
+      display: none;
+      max-height: 150px;
+      overflow-y: auto;
+      padding: 8px 12px;
+      border-top: 1px solid #1e293b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    .log-panel.open .log-body { display: block; }
+    .log-line { margin-bottom: 4px; word-break: break-word; }
+    .log-info { color: #cbd5e1; }
+    .log-ok { color: var(--success); }
+    .log-warn { color: var(--warn); }
+    .log-err { color: var(--danger); }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "mp4-muxer": "https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.4/build/mp4-muxer.mjs"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>3D Video Studio</span>
+      <span class="badge">Schema v2.0 + Audio</span>
+    </div>
+    <div class="header-actions">
+      <select id="presetSelect" title="Demo Presets">
+        <option value="studio">Demo: Studio Intro + SFX (16:9)</option>
+        <option value="shorts">Demo: Glow Showcase + SFX (9:16)</option>
+      </select>
+      <button id="exportBtn" class="primary">Export MP4</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column: Preview & Timeline -->
+    <section class="stage-col">
+      <div class="canvas-wrap">
+        <div class="res-pill" id="resPill">1280 × 720 • 30 fps</div>
+        <canvas id="previewCanvas"></canvas>
+      </div>
+
+      <div class="export-bar" id="exportBar">
+        <div class="export-meta">
+          <span id="exportStatus">Preparing encoder...</span>
+          <div style="display:flex; gap:6px;">
+            <a id="manualDownloadLink" style="display:none; text-decoration:none;">
+              <button class="success" type="button">Save Video</button>
+            </a>
+            <button id="cancelExportBtn" class="danger" type="button">Cancel</button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="timeline">
+        <div class="timeline-row">
+          <button id="playBtn">Play</button>
+          <button id="resetBtn">Reset</button>
+          <button id="muteBtn" title="Toggle Preview Audio">Audio: ON</button>
+          <div class="frame-readout" id="frameReadout">Frame 0 / 120 (0.00s)</div>
+        </div>
+        <input type="range" id="scrubber" min="0" max="120" value="0" step="1" />
+      </div>
+    </section>
+
+    <!-- Right Column: JSON Editor, GLB & Audio Assets -->
+    <section class="editor-col">
+      <div class="editor-toolbar">
+        <button id="applyBtn" class="primary">Apply JSON</button>
+        <button id="formatBtn">Format</button>
+        <button id="copyBtn">Copy</button>
+        <span id="statusBadge" style="font-size:12px; color:var(--success); margin-left:auto;">Ready</span>
+      </div>
+
+      <textarea id="jsonEditor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+
+      <div class="assets-bar">
+        <div class="assets-controls">
+          <label>
+            <input type="file" id="glbInput" accept=".glb,.gltf" style="display:none;" />
+            <span class="upload-btn">+ .GLB</span>
+          </label>
+          <label>
+            <input type="file" id="audioInput" accept=".mp3,.wav,.m4a,audio/*" style="display:none;" />
+            <span class="upload-btn">+ Audio</span>
+          </label>
+          <button id="recordBtn" type="button" style="padding:6px 10px; font-size:12px;">Record Voiceover</button>
+        </div>
+        <div id="assetList" class="asset-chips">
+          <span style="color:var(--muted);">No custom .glb or audio clips loaded</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Collapsible On-Screen Log Panel (iPad Safari Friendly) -->
+  <section class="log-panel" id="logPanel">
+    <div class="log-header" id="logToggle">
+      <span id="logSummary">Console Log (0 errors) — Tap to expand</span>
+      <button id="clearLogBtn" style="padding:3px 8px; font-size:11px;">Clear</button>
+    </div>
+    <div class="log-body" id="logBody"></div>
+  </section>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+    import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
+
+    // =========================================================
+    // 1. ON-SCREEN LOGGER (No DevTools needed on iPad)
+    // =========================================================
+    const logPanel = document.getElementById('logPanel');
+    const logBody = document.getElementById('logBody');
+    const logSummary = document.getElementById('logSummary');
+    let errorCount = 0;
+
+    function addLog(msg, level = 'info') {
+      const time = new Date().toLocaleTimeString([], { hour12: false });
+      const div = document.createElement('div');
+      div.className = `log-line log-${level}`;
+      div.textContent = `[${time}] ${msg}`;
+      logBody.appendChild(div);
+      logBody.scrollTop = logBody.scrollHeight;
+      if (level === 'err') {
+        errorCount++;
+        logPanel.classList.add('open');
+      }
+      logSummary.textContent = `Console Log (${errorCount} error${errorCount === 1 ? '' : 's'}) — Tap to ${logPanel.classList.contains('open') ? 'collapse' : 'expand'}`;
+    }
+
+    document.getElementById('logToggle').addEventListener('click', (e) => {
+      if (e.target.id === 'clearLogBtn') return;
+      logPanel.classList.toggle('open');
+      logSummary.textContent = `Console Log (${errorCount} error${errorCount === 1 ? '' : 's'}) — Tap to ${logPanel.classList.contains('open') ? 'collapse' : 'expand'}`;
+    });
+    document.getElementById('clearLogBtn').addEventListener('click', () => {
+      logBody.innerHTML = '';
+      errorCount = 0;
+      logSummary.textContent = `Console Log (0 errors) — Tap to ${logPanel.classList.contains('open') ? 'collapse' : 'expand'}`;
+    });
+
+    window.addEventListener('error', (e) => addLog(`Runtime Error: ${e.message}`, 'err'));
+    window.addEventListener('unhandledrejection', (e) => addLog(`Promise Error: ${e.reason?.message || e.reason}`, 'err'));
+
+    // =========================================================
+    // 2. PRESETS & DEMO SCENES (v2.0 with Synced SFX)
+    // =========================================================
+    const RESOLUTION_PRESETS = {
+      '16:9-1080p': { width: 1920, height: 1080 },
+      '16:9-720p':  { width: 1280, height: 720 },
+      '9:16-1080p': { width: 1080, height: 1920 },
+      '9:16-720p':  { width: 720,  height: 1280 }
+    };
+
+    const DEMO_SCENES = {
+      studio: {
+        version: "2.0",
+        video: { preset: "16:9-720p", fps: 30, durationInFrames: 120 },
+        background: { type: "gradient", top: "#0f172a", bottom: "#1e293b", grid: true },
+        camera: {
+          fov: 45,
+          position: [0, 2.2, 9.5],
+          lookAt: [0, 0.2, 0],
+          animations: [
+            {
+              property: "position",
+              keyframes: [
+                { frame: 0, value: [0, 2.5, 10] },
+                { frame: 120, value: [0, 1.4, 7.2], easing: "easeInOutCubic" }
+              ]
+            }
+          ]
+        },
+        lights: [
+          { id: "amb", type: "ambient", color: "#ffffff", intensity: 0.6 },
+          { id: "key", type: "directional", color: "#ffffff", intensity: 1.8, position: [5, 8, 6] },
+          { id: "rim", type: "point", color: "#38bdf8", intensity: 4, position: [-4, 2, -3] }
+        ],
+        objects: [
+          {
+            id: "hero_torus",
+            type: "torus",
+            params: { radius: 1.35, tube: 0.32 },
+            position: [0, 1.1, 0],
+            rotation: [0, 0, 0],
+            scale: [0.01, 0.01, 0.01],
+            material: { color: "#38bdf8", metalness: 0.55, roughness: 0.25, opacity: 1, emissive: "#0284c7", emissiveIntensity: 0.2 },
+            animations: [
+              {
+                property: "scale",
+                keyframes: [
+                  { frame: 0, value: [0.01, 0.01, 0.01] },
+                  { frame: 35, value: [1, 1, 1], easing: "easeOutBack" }
+                ]
+              },
+              {
+                property: "rotation",
+                keyframes: [
+                  { frame: 0, value: [0, 0, 0] },
+                  { frame: 120, value: [180, 360, 0], easing: "easeInOutQuad" }
+                ]
+              },
+              {
+                property: "emissiveIntensity",
+                keyframes: [
+                  { frame: 0, value: 0.1 },
+                  { frame: 60, value: 1.2, easing: "easeInOutQuad" },
+                  { frame: 120, value: 0.2, easing: "easeInOutQuad" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "accent_cone",
+            type: "cone",
+            params: { radius: 0.55, height: 1.2, segments: 32 },
+            position: [2.8, 0.6, -0.5],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            material: { color: "#f472b6", metalness: 0.3, roughness: 0.3, opacity: 1, emissive: "#db2777", emissiveIntensity: 0.35 },
+            animations: [
+              {
+                property: "position",
+                keyframes: [
+                  { frame: 0, value: [2.8, 0.6, -0.5] },
+                  { frame: 60, value: [2.8, 1.4, -0.5], easing: "easeInOutCubic" },
+                  { frame: 120, value: [2.8, 0.6, -0.5], easing: "easeInOutCubic" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "title_text",
+            type: "text",
+            params: { content: "3D STUDIO", size: 0.58, depth: 0.14, bevel: true },
+            position: [0, -0.9, 0.4],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            material: { color: "#f8fafc", metalness: 0.1, roughness: 0.35, opacity: 0 },
+            animations: [
+              {
+                property: "opacity",
+                keyframes: [
+                  { frame: 20, value: 0 },
+                  { frame: 50, value: 1, easing: "easeOutCubic" }
+                ]
+              }
+            ]
+          }
+        ],
+        audio: [
+          { id: "sfx_1", type: "sfx", preset: "whoosh", startFrame: 2, durationFrames: 26, volume: 0.65 },
+          { id: "sfx_2", type: "sfx", preset: "pop", startFrame: 24, durationFrames: 12, volume: 0.75 },
+          { id: "sfx_3", type: "sfx", preset: "chime", startFrame: 48, durationFrames: 38, volume: 0.55 },
+          { id: "sfx_4", type: "sfx", preset: "impact", startFrame: 60, durationFrames: 24, volume: 0.5 }
+        ]
+      },
+      shorts: {
+        version: "2.0",
+        video: { preset: "9:16-720p", fps: 30, durationInFrames: 120 },
+        background: { type: "gradient", top: "#1e1b4b", bottom: "#020617", grid: true },
+        camera: {
+          fov: 48,
+          position: [0, 2.2, 8.5],
+          lookAt: [0, 0.8, 0],
+          animations: [
+            {
+              property: "position",
+              keyframes: [
+                { frame: 0, value: [-2.5, 2.8, 9] },
+                { frame: 120, value: [2.5, 1.8, 7.5], easing: "easeInOutCubic" }
+              ]
+            }
+          ]
+        },
+        lights: [
+          { id: "amb", type: "ambient", color: "#c7d2fe", intensity: 0.5 },
+          { id: "key", type: "directional", color: "#ffffff", intensity: 1.6, position: [4, 7, 5] },
+          { id: "glow", type: "point", color: "#a855f7", intensity: 6, position: [0, 2.5, 2] }
+        ],
+        objects: [
+          {
+            id: "orbit_rig",
+            type: "group",
+            position: [0, 1.2, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            animations: [
+              {
+                property: "rotation",
+                keyframes: [
+                  { frame: 0, value: [0, 0, 0] },
+                  { frame: 120, value: [0, 360, 0], easing: "linear" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "core_sphere",
+            type: "sphere",
+            params: { radius: 0.9, segments: 32 },
+            parent: "orbit_rig",
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            material: { color: "#a855f7", metalness: 0.4, roughness: 0.2, opacity: 1, emissive: "#9333ea", emissiveIntensity: 0.5 },
+            animations: [
+              {
+                property: "emissiveIntensity",
+                keyframes: [
+                  { frame: 0, value: 0.2 },
+                  { frame: 60, value: 1.8, easing: "easeInOutQuad" },
+                  { frame: 120, value: 0.2, easing: "easeInOutQuad" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "satellite",
+            type: "box",
+            params: { size: [0.45, 0.45, 0.45] },
+            parent: "orbit_rig",
+            position: [1.8, 0.3, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            material: { color: "#38bdf8", metalness: 0.5, roughness: 0.2, opacity: 1, emissive: "#0284c7", emissiveIntensity: 0.8 },
+            animations: [
+              {
+                property: "rotation",
+                keyframes: [
+                  { frame: 0, value: [0, 0, 0] },
+                  { frame: 120, value: [360, 360, 0], easing: "linear" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "shorts_title",
+            type: "text",
+            params: { content: "SHORTS", size: 0.55, depth: 0.12, bevel: true },
+            position: [0, -0.7, 0.5],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+            material: { color: "#f8fafc", metalness: 0.1, roughness: 0.3, opacity: 1 }
+          }
+        ],
+        audio: [
+          { id: "s_riser", type: "sfx", preset: "riser", startFrame: 0, durationFrames: 58, volume: 0.55 },
+          { id: "s_impact", type: "sfx", preset: "impact", startFrame: 58, durationFrames: 26, volume: 0.8 },
+          { id: "s_click", type: "sfx", preset: "click", startFrame: 90, durationFrames: 6, volume: 0.65 }
+        ]
+      }
+    };
+
+    // =========================================================
+    // 3. DETERMINISTIC AUDIO ENGINE (OfflineAudioContext + Live Sync)
+    // =========================================================
+    const AUDIO_SAMPLE_RATE = 48000;
+    const AUDIO_CHANNELS = 2;
+    const audioAssets = new Map(); // assetId -> AudioBuffer
+    let liveAudioCtx = null;
+    let liveAudioSource = null;
+    let cachedMixBuffer = null;
+    let audioMixDirty = true;
+    let isMuted = false;
+
+    function getLiveAudioContext() {
+      if (!liveAudioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        liveAudioCtx = new Ctx({ sampleRate: AUDIO_SAMPLE_RATE });
+      }
+      return liveAudioCtx;
+    }
+
+    // Seeded PRNG (Mulberry32) so procedural noise SFX are 100% deterministic
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function hashString(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function createDeterministicNoiseBuffer(ctx, durationSec, seed) {
+      const length = Math.max(1, Math.ceil(ctx.sampleRate * durationSec));
+      const buffer = ctx.createBuffer(AUDIO_CHANNELS, length, ctx.sampleRate);
+      const rand = mulberry32(seed);
+      for (let ch = 0; ch < AUDIO_CHANNELS; ch++) {
+        const data = buffer.getChannelData(ch);
+        for (let i = 0; i < length; i++) {
+          data[i] = rand() * 2 - 1;
+        }
+      }
+      return buffer;
+    }
+
+    function scheduleProceduralSFX(ctx, dest, item, startSec, durSec) {
+      const vol = Math.max(0, Math.min(2, item.volume ?? 0.7));
+      const dur = Math.max(0.03, durSec);
+      const endSec = startSec + dur;
+      const seed = hashString(item.id || item.preset || 'sfx');
+      const preset = item.preset || 'pop';
+
+      if (preset === 'whoosh') {
+        const noise = ctx.createBufferSource();
+        noise.buffer = createDeterministicNoiseBuffer(ctx, dur, seed);
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.value = 1.8;
+        filter.frequency.setValueAtTime(180, startSec);
+        filter.frequency.exponentialRampToValueAtTime(1900, startSec + dur * 0.45);
+        filter.frequency.exponentialRampToValueAtTime(220, endSec);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, startSec);
+        gain.gain.linearRampToValueAtTime(vol, startSec + dur * 0.4);
+        gain.gain.exponentialRampToValueAtTime(0.0001, endSec);
+
+        noise.connect(filter).connect(gain).connect(dest);
+        noise.start(startSec);
+        noise.stop(endSec + 0.01);
+      } else if (preset === 'pop') {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(560, startSec);
+        osc.frequency.exponentialRampToValueAtTime(130, startSec + Math.min(dur, 0.16));
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, startSec);
+        gain.gain.linearRampToValueAtTime(vol, startSec + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, endSec);
+
+        osc.connect(gain).connect(dest);
+        osc.start(startSec);
+        osc.stop(endSec + 0.01);
+      } else if (preset === 'impact') {
+        // Sub-bass body
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, startSec);
+        osc.frequency.exponentialRampToValueAtTime(34, endSec);
+
+        const subGain = ctx.createGain();
+        subGain.gain.setValueAtTime(vol * 1.1, startSec);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, endSec);
+
+        osc.connect(subGain).connect(dest);
+        osc.start(startSec);
+        osc.stop(endSec + 0.01);
+
+        // Punch transient
+        const noise = ctx.createBufferSource();
+        noise.buffer = createDeterministicNoiseBuffer(ctx, Math.min(dur, 0.25), seed);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(900, startSec);
+        lp.frequency.exponentialRampToValueAtTime(90, startSec + Math.min(dur, 0.25));
+
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(vol * 0.75, startSec);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, startSec + Math.min(dur, 0.25));
+
+        noise.connect(lp).connect(nGain).connect(dest);
+        noise.start(startSec);
+        noise.stop(startSec + Math.min(dur, 0.26));
+      } else if (preset === 'riser') {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, startSec);
+        osc.frequency.exponentialRampToValueAtTime(880, endSec);
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(250, startSec);
+        lp.frequency.exponentialRampToValueAtTime(4200, endSec);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, startSec);
+        gain.gain.exponentialRampToValueAtTime(vol * 0.6, Math.max(startSec + 0.02, endSec - 0.03));
+        gain.gain.linearRampToValueAtTime(0.0001, endSec);
+
+        osc.connect(lp).connect(gain).connect(dest);
+        osc.start(startSec);
+        osc.stop(endSec + 0.01);
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = createDeterministicNoiseBuffer(ctx, dur, seed + 1);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(300, startSec);
+        bp.frequency.exponentialRampToValueAtTime(3200, endSec);
+
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.0001, startSec);
+        nGain.gain.linearRampToValueAtTime(vol * 0.45, Math.max(startSec + 0.02, endSec - 0.02));
+        nGain.gain.linearRampToValueAtTime(0.0001, endSec);
+
+        noise.connect(bp).connect(nGain).connect(dest);
+        noise.start(startSec);
+        noise.stop(endSec + 0.01);
+      } else if (preset === 'chime') {
+        const freqs = [880, 1318.5, 1760];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, startSec);
+
+          const gain = ctx.createGain();
+          const amp = (vol * 0.45) / (idx + 1);
+          gain.gain.setValueAtTime(0.0001, startSec);
+          gain.gain.linearRampToValueAtTime(amp, startSec + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, endSec);
+
+          osc.connect(gain).connect(dest);
+          osc.start(startSec);
+          osc.stop(endSec + 0.01);
+        });
+      } else if (preset === 'click') {
+        const clickDur = Math.min(dur, 0.04);
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1900, startSec);
+        osc.frequency.exponentialRampToValueAtTime(420, startSec + clickDur);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(vol, startSec);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startSec + clickDur);
+
+        osc.connect(gain).connect(dest);
+        osc.start(startSec);
+        osc.stop(startSec + clickDur + 0.005);
+      }
+    }
+
+    async function renderMixedAudioBuffer(cfg) {
+      const fps = cfg.video.fps || 30;
+      const totalDurationSec = (cfg.video.durationInFrames + 1) / fps;
+      const totalSamples = Math.max(1, Math.ceil(totalDurationSec * AUDIO_SAMPLE_RATE));
+
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const offline = new OfflineCtx(AUDIO_CHANNELS, totalSamples, AUDIO_SAMPLE_RATE);
+
+      const compressor = offline.createDynamicsCompressor();
+      compressor.threshold.value = -6;
+      compressor.knee.value = 12;
+      compressor.ratio.value = 6;
+      compressor.connect(offline.destination);
+
+      const tracks = cfg.audio || [];
+      for (const item of tracks) {
+        const startSec = Math.max(0, (item.startFrame || 0) / fps);
+        if (startSec >= totalDurationSec) continue;
+
+        if (item.type === 'sfx') {
+          const durSec = Math.max(0.03, (item.durationFrames || 15) / fps);
+          scheduleProceduralSFX(offline, compressor, item, startSec, durSec);
+        } else if (item.type === 'clip') {
+          const buf = audioAssets.get(item.assetId);
+          if (!buf) {
+            addLog(`Audio clip "${item.assetId}" not loaded yet—skipping in mix.`, 'warn');
+            continue;
+          }
+          const src = offline.createBufferSource();
+          src.buffer = buf;
+          const gain = offline.createGain();
+          gain.gain.value = Math.max(0, Math.min(2, item.volume ?? 1.0));
+          src.connect(gain).connect(compressor);
+
+          const maxPlaySec = totalDurationSec - startSec;
+          const durSec = item.durationFrames
+            ? Math.min(item.durationFrames / fps, maxPlaySec)
+            : maxPlaySec;
+          src.start(startSec, 0, Math.max(0.01, durSec));
+        }
+      }
+
+      const rendered = await offline.startRendering();
+      cachedMixBuffer = rendered;
+      audioMixDirty = false;
+      return rendered;
+    }
+
+    function stopLiveAudio() {
+      if (liveAudioSource) {
+        try { liveAudioSource.stop(); } catch (_) {}
+        try { liveAudioSource.disconnect(); } catch (_) {}
+        liveAudioSource = null;
+      }
+    }
+
+    async function startLiveAudioAtFrame(frame) {
+      stopLiveAudio();
+      if (isMuted || !currentConfig || !(currentConfig.audio?.length > 0)) return;
+      try {
+        const ctx = getLiveAudioContext();
+        if (ctx.state === 'suspended') await ctx.resume();
+        const mix = (audioMixDirty || !cachedMixBuffer)
+          ? await renderMixedAudioBuffer(currentConfig)
+          : cachedMixBuffer;
+
+        const fps = currentConfig.video.fps || 30;
+        const offsetSec = Math.min(frame / fps, Math.max(0, mix.duration - 0.01));
+
+        const src = ctx.createBufferSource();
+        src.buffer = mix;
+        src.connect(ctx.destination);
+        src.start(0, offsetSec);
+        liveAudioSource = src;
+      } catch (err) {
+        addLog(`Live audio playback warning: ${err.message}`, 'warn');
+      }
+    }
+
+    // =========================================================
+    // 4. EASING & DETERMINISTIC INTERPOLATION
+    // =========================================================
+    const EASINGS = {
+      linear: (t) => t,
+      easeInQuad: (t) => t * t,
+      easeOutQuad: (t) => t * (2 - t),
+      easeInOutQuad: (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
+      easeInCubic: (t) => t * t * t,
+      easeOutCubic: (t) => (--t) * t * t + 1,
+      easeInOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1),
+      easeOutBack: (t) => {
+        const c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+    };
+
+    function evalTrack(keyframes, frame, isColor = false) {
+      if (!keyframes || keyframes.length === 0) return null;
+      const sorted = [...keyframes].sort((a, b) => a.frame - b.frame);
+      if (frame <= sorted[0].frame) return sorted[0].value;
+      if (frame >= sorted[sorted.length - 1].frame) return sorted[sorted.length - 1].value;
+
+      for (let i = 0; i < sorted.length - 1; i++) {
+        const k0 = sorted[i];
+        const k1 = sorted[i + 1];
+        if (frame >= k0.frame && frame <= k1.frame) {
+          const span = Math.max(1, k1.frame - k0.frame);
+          const rawT = (frame - k0.frame) / span;
+          const easeFn = EASINGS[k1.easing] || EASINGS.linear;
+          const t = easeFn(rawT);
+
+          if (isColor) {
+            const c0 = new THREE.Color(k0.value);
+            const c1 = new THREE.Color(k1.value);
+            return c0.lerp(c1, t);
+          }
+          if (Array.isArray(k0.value)) {
+            return k0.value.map((v, idx) => v + (k1.value[idx] - v) * t);
+          }
+          return k0.value + (k1.value - k0.value) * t;
+        }
+      }
+      return sorted[sorted.length - 1].value;
+    }
+
+    // =========================================================
+    // 5. THREE.JS ENGINE STATE
+    // =========================================================
+    const canvas = document.getElementById('previewCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    let scene = new THREE.Scene();
+    let camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 200);
+    let currentConfig = null;
+    let objectMap = new Map();
+    let loadedFont = null;
+    const glbAssets = new Map();
+
+    const fontLoader = new FontLoader();
+    const gltfLoader = new GLTFLoader();
+
+    async function ensureFontLoaded() {
+      if (loadedFont) return loadedFont;
+      return new Promise((resolve, reject) => {
+        fontLoader.load(
+          'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json',
+          (font) => { loadedFont = font; addLog('3D Font loaded (helvetiker_bold)', 'ok'); resolve(font); },
+          undefined,
+          (err) => { addLog('Failed to load 3D font: ' + err, 'err'); reject(err); }
+        );
+      });
+    }
+
+    function createGradientTexture(topHex, bottomHex) {
+      const c = document.createElement('canvas');
+      c.width = 4; c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, topHex || '#0f172a');
+      grad.addColorStop(1, bottomHex || '#1e293b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 4, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function buildMaterial(matDef = {}, hasOpacityAnim = false) {
+      const opacity = matDef.opacity ?? 1;
+      return new THREE.MeshStandardMaterial({
+        color: new THREE.Color(matDef.color || '#ffffff'),
+        metalness: matDef.metalness ?? 0.2,
+        roughness: matDef.roughness ?? 0.4,
+        opacity,
+        transparent: opacity < 1 || hasOpacityAnim,
+        emissive: new THREE.Color(matDef.emissive || '#000000'),
+        emissiveIntensity: matDef.emissiveIntensity ?? 0
+      });
+    }
+
+    function validateSchema(cfg) {
+      if (!cfg || typeof cfg !== 'object') throw new Error('Root must be a JSON object.');
+      if (!cfg.video || !RESOLUTION_PRESETS[cfg.video.preset]) {
+        throw new Error(`Invalid video.preset. Use one of: ${Object.keys(RESOLUTION_PRESETS).join(', ')}`);
+      }
+      if (!Number.isInteger(cfg.video.durationInFrames) || cfg.video.durationInFrames < 1) {
+        throw new Error('video.durationInFrames must be a positive integer.');
+      }
+      if (!Array.isArray(cfg.objects)) throw new Error('objects must be an array.');
+      if (cfg.audio !== undefined && !Array.isArray(cfg.audio)) {
+        throw new Error('audio must be an array when provided.');
+      }
+    }
+
+    async function loadSceneFromConfig(cfg) {
+      validateSchema(cfg);
+      stopLiveAudio();
+      currentConfig = cfg;
+      audioMixDirty = true;
+
+      scene.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+          else child.material.dispose();
+        }
+      });
+
+      scene = new THREE.Scene();
+      objectMap.clear();
+
+      const res = RESOLUTION_PRESETS[cfg.video.preset];
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(res.width, res.height, false);
+      const audioCount = (cfg.audio || []).length;
+      document.getElementById('resPill').textContent = `${res.width} × ${res.height} • ${cfg.video.fps || 30} fps • ${audioCount} audio`;
+
+      const bg = cfg.background || { type: 'solid', color: '#0f172a' };
+      if (bg.type === 'gradient') {
+        scene.background = createGradientTexture(bg.top, bg.bottom);
+      } else {
+        scene.background = new THREE.Color(bg.color || '#0f172a');
+      }
+      if (bg.grid) {
+        const grid = new THREE.GridHelper(24, 24, 0x38bdf8, 0x334155);
+        grid.position.y = -1.5;
+        scene.add(grid);
+      }
+
+      const camCfg = cfg.camera || { fov: 45, position: [0, 2, 8], lookAt: [0, 0, 0] };
+      camera = new THREE.PerspectiveCamera(camCfg.fov || 45, res.width / res.height, 0.1, 200);
+
+      for (const l of (cfg.lights || [])) {
+        let light = null;
+        const col = new THREE.Color(l.color || '#ffffff');
+        const intensity = l.intensity ?? 1;
+        if (l.type === 'ambient') light = new THREE.AmbientLight(col, intensity);
+        else if (l.type === 'directional') {
+          light = new THREE.DirectionalLight(col, intensity);
+          if (l.position) light.position.set(...l.position);
+        } else if (l.type === 'point') {
+          light = new THREE.PointLight(col, intensity, 50);
+          if (l.position) light.position.set(...l.position);
+        }
+        if (light) scene.add(light);
+      }
+
+      if (cfg.objects.some(o => o.type === 'text')) {
+        await ensureFontLoaded();
+      }
+
+      for (const def of cfg.objects) {
+        const hasOpacityAnim = (def.animations || []).some(a => a.property === 'opacity');
+        const p = def.params || {};
+        let obj = null;
+
+        if (def.type === 'group') {
+          obj = new THREE.Group();
+        } else if (def.type === 'glb') {
+          const cached = glbAssets.get(p.assetId);
+          if (cached) {
+            obj = cached.clone(true);
+          } else {
+            addLog(`GLB asset "${p.assetId}" not uploaded yet—showing placeholder box.`, 'warn');
+            obj = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), buildMaterial({ color: '#f59e0b' }, hasOpacityAnim));
+          }
+        } else {
+          let geom = null;
+          if (def.type === 'box') {
+            const [w, h, d] = p.size || [1, 1, 1];
+            geom = new THREE.BoxGeometry(w, h, d);
+          } else if (def.type === 'sphere') {
+            geom = new THREE.SphereGeometry(p.radius ?? 1, p.segments ?? 32, p.segments ?? 32);
+          } else if (def.type === 'cylinder') {
+            geom = new THREE.CylinderGeometry(p.radiusTop ?? 1, p.radiusBottom ?? 1, p.height ?? 2, p.segments ?? 32);
+          } else if (def.type === 'cone') {
+            geom = new THREE.ConeGeometry(p.radius ?? 1, p.height ?? 2, p.segments ?? 32);
+          } else if (def.type === 'plane') {
+            const [w, h] = p.size || [4, 4];
+            geom = new THREE.PlaneGeometry(w, h);
+          } else if (def.type === 'torus') {
+            geom = new THREE.TorusGeometry(p.radius ?? 1, p.tube ?? 0.3, 24, 64);
+          } else if (def.type === 'text' && loadedFont) {
+            geom = new TextGeometry(p.content || 'TEXT', {
+              font: loadedFont,
+              size: p.size ?? 0.7,
+              depth: p.depth ?? 0.15,
+              curveSegments: 10,
+              bevelEnabled: p.bevel ?? true,
+              bevelThickness: 0.02,
+              bevelSize: 0.015,
+              bevelSegments: 3
+            });
+            geom.center();
+          }
+
+          if (geom) {
+            obj = new THREE.Mesh(geom, buildMaterial(def.material, hasOpacityAnim));
+          }
+        }
+
+        if (obj) objectMap.set(def.id, { obj, def });
+      }
+
+      for (const { obj, def } of objectMap.values()) {
+        if (def.parent && objectMap.has(def.parent)) {
+          objectMap.get(def.parent).obj.add(obj);
+        } else {
+          scene.add(obj);
+        }
+      }
+
+      const scrubber = document.getElementById('scrubber');
+      scrubber.max = cfg.video.durationInFrames;
+      currentFrame = Math.min(currentFrame, cfg.video.durationInFrames);
+      scrubber.value = currentFrame;
+      evaluateFrame(currentFrame);
+      addLog(`Scene applied (${cfg.objects.length} objects, ${audioCount} audio events, ${cfg.video.durationInFrames} frames)`, 'ok');
+    }
+
+    // =========================================================
+    // 6. DETERMINISTIC FRAME EVALUATOR
+    // =========================================================
+    function evaluateFrame(frame) {
+      if (!currentConfig) return;
+
+      const camCfg = currentConfig.camera || { fov: 45, position: [0, 2, 8], lookAt: [0, 0, 0] };
+      let camPos = camCfg.position || [0, 2, 8];
+      let camLook = camCfg.lookAt || [0, 0, 0];
+      let camFov = camCfg.fov || 45;
+
+      for (const anim of (camCfg.animations || [])) {
+        const val = evalTrack(anim.keyframes, frame, false);
+        if (val == null) continue;
+        if (anim.property === 'position') camPos = val;
+        else if (anim.property === 'lookAt') camLook = val;
+        else if (anim.property === 'fov') camFov = val;
+      }
+
+      camera.position.set(...camPos);
+      camera.lookAt(...camLook);
+      if (camera.fov !== camFov) {
+        camera.fov = camFov;
+        camera.updateProjectionMatrix();
+      }
+
+      const DEG = Math.PI / 180;
+      for (const { obj, def } of objectMap.values()) {
+        let pos = def.position || [0, 0, 0];
+        let rot = def.rotation || [0, 0, 0];
+        let scl = def.scale || [1, 1, 1];
+        let opacity = def.material?.opacity ?? 1;
+        let color = null;
+        let emissiveIntensity = def.material?.emissiveIntensity ?? 0;
+
+        for (const anim of (def.animations || [])) {
+          const val = evalTrack(anim.keyframes, frame, anim.property === 'color');
+          if (val == null) continue;
+          if (anim.property === 'position') pos = val;
+          else if (anim.property === 'rotation') rot = val;
+          else if (anim.property === 'scale') scl = val;
+          else if (anim.property === 'opacity') opacity = val;
+          else if (anim.property === 'color') color = val;
+          else if (anim.property === 'emissiveIntensity') emissiveIntensity = val;
+        }
+
+        obj.position.set(...pos);
+        obj.rotation.set(rot[0] * DEG, rot[1] * DEG, rot[2] * DEG);
+        obj.scale.set(...scl);
+
+        obj.traverse((child) => {
+          if (child.isMesh && child.material) {
+            if (child.material.opacity !== opacity) {
+              child.material.opacity = opacity;
+              if (opacity < 1) child.material.transparent = true;
+            }
+            if (color) child.material.color.copy(color);
+            if ('emissiveIntensity' in child.material) {
+              child.material.emissiveIntensity = emissiveIntensity;
+            }
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+
+      const fps = currentConfig.video.fps || 30;
+      const secs = (frame / fps).toFixed(2);
+      document.getElementById('frameReadout').textContent = `Frame ${frame} / ${currentConfig.video.durationInFrames} (${secs}s)`;
+    }
+
+    // =========================================================
+    // 7. PLAYBACK & SCRUBBING (Synced with Live Audio)
+    // =========================================================
+    let currentFrame = 0;
+    let isPlaying = false;
+    let lastTick = 0;
+    let accumulator = 0;
+
+    function tick(now) {
+      if (!isPlaying) return;
+      if (!lastTick) lastTick = now;
+      const dt = (now - lastTick) / 1000;
+      lastTick = now;
+
+      const fps = currentConfig?.video?.fps || 30;
+      const frameDur = 1 / fps;
+      accumulator += dt;
+
+      if (accumulator >= frameDur) {
+        const step = Math.floor(accumulator / frameDur);
+        accumulator -= step * frameDur;
+        currentFrame += step;
+        if (currentFrame > currentConfig.video.durationInFrames) {
+          currentFrame = 0;
+          startLiveAudioAtFrame(0);
+        }
+        document.getElementById('scrubber').value = currentFrame;
+        evaluateFrame(currentFrame);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    const playBtn = document.getElementById('playBtn');
+    playBtn.addEventListener('click', async () => {
+      isPlaying = !isPlaying;
+      playBtn.textContent = isPlaying ? 'Pause' : 'Play';
+      if (isPlaying) {
+        if (currentFrame >= currentConfig.video.durationInFrames) currentFrame = 0;
+        lastTick = 0;
+        accumulator = 0;
+        await startLiveAudioAtFrame(currentFrame);
+        requestAnimationFrame(tick);
+      } else {
+        stopLiveAudio();
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      isPlaying = false;
+      playBtn.textContent = 'Play';
+      stopLiveAudio();
+      currentFrame = 0;
+      document.getElementById('scrubber').value = 0;
+      evaluateFrame(0);
+    });
+
+    const muteBtn = document.getElementById('muteBtn');
+    muteBtn.addEventListener('click', () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? 'Audio: OFF' : 'Audio: ON';
+      if (isMuted) stopLiveAudio();
+      else if (isPlaying) startLiveAudioAtFrame(currentFrame);
+    });
+
+    document.getElementById('scrubber').addEventListener('input', (e) => {
+      isPlaying = false;
+      playBtn.textContent = 'Play';
+      stopLiveAudio();
+      currentFrame = parseInt(e.target.value, 10);
+      evaluateFrame(currentFrame);
+    });
+
+    // =========================================================
+    // 8. MP4 EXPORT (VideoEncoder + AudioEncoder + mp4-muxer)
+    // =========================================================
+    let exportAborted = false;
+    const exportBtn = document.getElementById('exportBtn');
+    const exportBar = document.getElementById('exportBar');
+    const exportStatus = document.getElementById('exportStatus');
+    const progressFill = document.getElementById('progressFill');
+    const manualDownloadLink = document.getElementById('manualDownloadLink');
+
+    document.getElementById('cancelExportBtn').addEventListener('click', () => {
+      exportAborted = true;
+      addLog('Export cancelled by user.', 'warn');
+    });
+
+    async function pickSupportedH264Codec(width, height, fps) {
+      if (typeof VideoEncoder === 'undefined') return null;
+      const candidates = ['avc1.640028', 'avc1.4d002a', 'avc1.42001f'];
+      for (const codec of candidates) {
+        try {
+          const support = await VideoEncoder.isConfigSupported({
+            codec,
+            width,
+            height,
+            bitrate: width >= 1920 ? 8_000_000 : 4_500_000,
+            framerate: fps
+          });
+          if (support.supported) return codec;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    async function checkAACSupport() {
+      if (typeof AudioEncoder === 'undefined') return false;
+      try {
+        const res = await AudioEncoder.isConfigSupported({
+          codec: 'mp4a.40.2',
+          sampleRate: AUDIO_SAMPLE_RATE,
+          numberOfChannels: AUDIO_CHANNELS,
+          bitrate: 128000
+        });
+        return !!res.supported;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function deliverDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      manualDownloadLink.href = url;
+      manualDownloadLink.download = filename;
+      manualDownloadLink.style.display = 'inline-block';
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function exportWithWebCodecs(width, height, fps, totalFrames, videoCodec) {
+      const hasAudioTracks = (currentConfig.audio?.length || 0) > 0;
+      let useAudio = false;
+      let mixedAudioBuffer = null;
+
+      if (hasAudioTracks) {
+        const aacSupported = await checkAACSupport();
+        if (aacSupported) {
+          exportStatus.textContent = 'Mixing offline audio (48kHz stereo)...';
+          mixedAudioBuffer = await renderMixedAudioBuffer(currentConfig);
+          useAudio = true;
+          addLog('AudioEncoder (mp4a.40.2 AAC) supported — muxing synced audio.', 'ok');
+        } else {
+          addLog('AudioEncoder (AAC) unavailable in this browser — falling back to video-only MP4.', 'warn');
+        }
+      }
+
+      addLog(`Starting WebCodecs MP4 export (${width}x${height} @ ${fps}fps, ${videoCodec}${useAudio ? ' + AAC' : ''})`, 'info');
+
+      const muxerConfig = {
+        target: new ArrayBufferTarget(),
+        video: { codec: 'avc', width, height },
+        fastStart: 'in-memory'
+      };
+      if (useAudio) {
+        muxerConfig.audio = {
+          codec: 'aac',
+          numberOfChannels: AUDIO_CHANNELS,
+          sampleRate: AUDIO_SAMPLE_RATE
+        };
+      }
+      const muxer = new Muxer(muxerConfig);
+
+      let encoderError = null;
+      const videoEncoder = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        error: (e) => { encoderError = e; addLog(`VideoEncoder error: ${e.message}`, 'err'); }
+      });
+
+      videoEncoder.configure({
+        codec: videoCodec,
+        width,
+        height,
+        bitrate: width >= 1920 ? 8_000_000 : 4_500_000,
+        framerate: fps
+      });
+
+      let audioEncoder = null;
+      if (useAudio) {
+        audioEncoder = new AudioEncoder({
+          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+          error: (e) => { encoderError = e; addLog(`AudioEncoder error: ${e.message}`, 'err'); }
+        });
+        audioEncoder.configure({
+          codec: 'mp4a.40.2',
+          sampleRate: AUDIO_SAMPLE_RATE,
+          numberOfChannels: AUDIO_CHANNELS,
+          bitrate: 128000
+        });
+      }
+
+      // Render video frames at pixelRatio 1
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      const frameDurationUs = Math.round(1_000_000 / fps);
+
+      for (let f = 0; f <= totalFrames; f++) {
+        if (exportAborted || encoderError) break;
+
+        evaluateFrame(f);
+        const vf = new VideoFrame(canvas, {
+          timestamp: f * frameDurationUs,
+          duration: frameDurationUs
+        });
+
+        const keyFrame = f % (fps * 2) === 0;
+        videoEncoder.encode(vf, { keyFrame });
+        vf.close(); // Protect iPad RAM
+
+        const pct = Math.round((f / totalFrames) * (useAudio ? 85 : 100));
+        progressFill.style.width = `${pct}%`;
+        exportStatus.textContent = `Encoding video frame ${f} / ${totalFrames} (${pct}%)`;
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      // Encode PCM AudioData chunks in planar float32 format
+      if (useAudio && !exportAborted && !encoderError && mixedAudioBuffer) {
+        exportStatus.textContent = 'Encoding AAC audio track...';
+        const ch0 = mixedAudioBuffer.getChannelData(0);
+        const ch1 = mixedAudioBuffer.numberOfChannels > 1 ? mixedAudioBuffer.getChannelData(1) : ch0;
+        const totalSamples = mixedAudioBuffer.length;
+        const chunkSize = 4096;
+
+        for (let offset = 0; offset < totalSamples; offset += chunkSize) {
+          if (exportAborted || encoderError) break;
+          const count = Math.min(chunkSize, totalSamples - offset);
+          const planar = new Float32Array(count * AUDIO_CHANNELS);
+          planar.set(ch0.subarray(offset, offset + count), 0);
+          planar.set(ch1.subarray(offset, offset + count), count);
+
+          const audioData = new AudioData({
+            format: 'f32-planar',
+            sampleRate: AUDIO_SAMPLE_RATE,
+            numberOfFrames: count,
+            numberOfChannels: AUDIO_CHANNELS,
+            timestamp: Math.round((offset / AUDIO_SAMPLE_RATE) * 1_000_000),
+            data: planar
+          });
+
+          audioEncoder.encode(audioData);
+          audioData.close(); // Immediately free iPad RAM
+
+          const audioPct = 85 + Math.round(((offset + count) / totalSamples) * 14);
+          progressFill.style.width = `${audioPct}%`;
+        }
+      }
+
+      if (exportAborted || encoderError) {
+        try { videoEncoder.close(); } catch (_) {}
+        try { audioEncoder?.close(); } catch (_) {}
+        return false;
+      }
+
+      exportStatus.textContent = 'Finalizing MP4...';
+      await videoEncoder.flush();
+      videoEncoder.close();
+      if (audioEncoder) {
+        await audioEncoder.flush();
+        audioEncoder.close();
+      }
+      muxer.finalize();
+
+      progressFill.style.width = '100%';
+      const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+      deliverDownload(blob, `3d-studio-v2-${Date.now()}.mp4`);
+      addLog(`MP4 export complete (${(blob.size / 1024 / 1024).toFixed(2)} MB${useAudio ? ', with AAC audio' : ', video-only'})`, 'ok');
+      return true;
+    }
+
+    async function exportWithMediaRecorder(width, height, fps, totalFrames) {
+      addLog('WebCodecs unavailable—using MediaRecorder fallback (video-only).', 'warn');
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+
+      const stream = canvas.captureStream(fps);
+      const mimeType = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
+      const recorder = new MediaRecorder(stream, { mimeType });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+      const done = new Promise(resolve => { recorder.onstop = resolve; });
+      recorder.start();
+
+      for (let f = 0; f <= totalFrames; f++) {
+        if (exportAborted) break;
+        evaluateFrame(f);
+        const pct = Math.round((f / totalFrames) * 100);
+        progressFill.style.width = `${pct}%`;
+        exportStatus.textContent = `Recording frame ${f} / ${totalFrames} (${pct}%)`;
+        await new Promise(r => setTimeout(r, 1000 / fps));
+      }
+
+      recorder.stop();
+      await done;
+
+      if (exportAborted) return false;
+      const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type: mimeType });
+      deliverDownload(blob, `3d-studio-v2-${Date.now()}.${ext}`);
+      addLog(`Fallback export complete (${ext.toUpperCase()}, ${(blob.size / 1024 / 1024).toFixed(2)} MB)`, 'ok');
+      return true;
+    }
+
+    exportBtn.addEventListener('click', async () => {
+      if (!currentConfig) return;
+      isPlaying = false;
+      playBtn.textContent = 'Play';
+      stopLiveAudio();
+      exportAborted = false;
+      exportBtn.disabled = true;
+      manualDownloadLink.style.display = 'none';
+      exportBar.classList.add('active');
+      progressFill.style.width = '0%';
+
+      const res = RESOLUTION_PRESETS[currentConfig.video.preset];
+      const fps = currentConfig.video.fps || 30;
+      const totalFrames = currentConfig.video.durationInFrames;
+
+      try {
+        const videoCodec = await pickSupportedH264Codec(res.width, res.height, fps);
+        const ok = videoCodec
+          ? await exportWithWebCodecs(res.width, res.height, fps, totalFrames, videoCodec)
+          : await exportWithMediaRecorder(res.width, res.height, fps, totalFrames);
+
+        if (ok) {
+          exportStatus.textContent = 'Done! Tap "Save Video" if download did not start.';
+        } else {
+          exportBar.classList.remove('active');
+        }
+      } catch (err) {
+        addLog(`Export failed: ${err.message}`, 'err');
+        exportStatus.textContent = 'Export failed — check Console Log below.';
+      } finally {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(res.width, res.height, false);
+        evaluateFrame(currentFrame);
+        exportBtn.disabled = false;
+      }
+    });
+
+    // =========================================================
+    // 9. EDITOR, PRESETS, GLB, AUDIO UPLOAD & VOICEOVER RECORDER
+    // =========================================================
+    const jsonEditor = document.getElementById('jsonEditor');
+    const statusBadge = document.getElementById('statusBadge');
+
+    function renderAssetChips() {
+      const list = document.getElementById('assetList');
+      list.innerHTML = '';
+      if (glbAssets.size === 0 && audioAssets.size === 0) {
+        list.innerHTML = '<span style="color:var(--muted);">No custom .glb or audio clips loaded</span>';
+        return;
+      }
+      for (const id of glbAssets.keys()) {
+        const chip = document.createElement('span');
+        chip.className = 'asset-chip';
+        chip.textContent = `glb: "${id}"`;
+        list.appendChild(chip);
+      }
+      for (const [id, buf] of audioAssets.entries()) {
+        const chip = document.createElement('span');
+        chip.className = 'asset-chip audio-chip';
+        chip.textContent = `audio: "${id}" (${buf.duration.toFixed(1)}s)`;
+        list.appendChild(chip);
+      }
+    }
+
+    async function applyEditorJSON() {
+      try {
+        const parsed = JSON.parse(jsonEditor.value);
+        await loadSceneFromConfig(parsed);
+        statusBadge.textContent = 'Valid JSON';
+        statusBadge.style.color = 'var(--success)';
+      } catch (err) {
+        statusBadge.textContent = 'JSON Error';
+        statusBadge.style.color = 'var(--danger)';
+        addLog(`JSON Validation Error: ${err.message}`, 'err');
+      }
+    }
+
+    document.getElementById('applyBtn').addEventListener('click', applyEditorJSON);
+    document.getElementById('formatBtn').addEventListener('click', () => {
+      try {
+        jsonEditor.value = JSON.stringify(JSON.parse(jsonEditor.value), null, 2);
+      } catch (err) {
+        addLog(`Format failed: ${err.message}`, 'err');
+      }
+    });
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(jsonEditor.value);
+      addLog('Scene JSON copied to clipboard.', 'ok');
+    });
+
+    document.getElementById('presetSelect').addEventListener('change', (e) => {
+      const demo = DEMO_SCENES[e.target.value];
+      jsonEditor.value = JSON.stringify(demo, null, 2);
+      applyEditorJSON();
+    });
+
+    // GLB Upload
+    document.getElementById('glbInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const assetId = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const url = URL.createObjectURL(file);
+
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          glbAssets.set(assetId, gltf.scene);
+          URL.revokeObjectURL(url);
+          renderAssetChips();
+          addLog(`Loaded GLB model as assetId "${assetId}"`, 'ok');
+        },
+        undefined,
+        (err) => addLog(`Failed to load GLB: ${err.message || err}`, 'err')
+      );
+      e.target.value = '';
+    });
+
+    // Audio File Upload (.mp3 / .wav / .m4a)
+    document.getElementById('audioInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const assetId = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+      try {
+        const ctx = getLiveAudioContext();
+        const arrayBuf = await file.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(arrayBuf.slice(0));
+        audioAssets.set(assetId, audioBuf);
+        audioMixDirty = true;
+        renderAssetChips();
+        addLog(`Loaded audio clip "${assetId}" (${audioBuf.duration.toFixed(2)}s)`, 'ok');
+      } catch (err) {
+        addLog(`Failed to decode audio "${file.name}": ${err.message}`, 'err');
+      }
+      e.target.value = '';
+    });
+
+    // Built-in Voiceover Mic Recorder
+    const recordBtn = document.getElementById('recordBtn');
+    let mediaRecorder = null;
+    let recChunks = [];
+    let recStream = null;
+    let voiceCounter = 1;
+
+    recordBtn.addEventListener('click', async () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        addLog('Microphone recording requires HTTPS (e.g., GitHub Pages) on iPad Safari.', 'err');
+        return;
+      }
+      try {
+        recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = MediaRecorder.isTypeSupported('audio/mp4')
+          ? 'audio/mp4'
+          : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+        mediaRecorder = mime ? new MediaRecorder(recStream, { mimeType: mime }) : new MediaRecorder(recStream);
+        recChunks = [];
+
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          recordBtn.classList.remove('recording');
+          recordBtn.textContent = 'Record Voiceover';
+          recStream?.getTracks().forEach(t => t.stop());
+
+          try {
+            const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/mp4' });
+            const ctx = getLiveAudioContext();
+            const audioBuf = await ctx.decodeAudioData(await blob.arrayBuffer());
+            const assetId = `voice_${voiceCounter++}`;
+            audioAssets.set(assetId, audioBuf);
+            audioMixDirty = true;
+            renderAssetChips();
+            addLog(`Recorded voiceover as "${assetId}" (${audioBuf.duration.toFixed(2)}s). Reference it in JSON with type: "clip", assetId: "${assetId}".`, 'ok');
+          } catch (err) {
+            addLog(`Voiceover decode failed: ${err.message}`, 'err');
+          }
+        };
+
+        mediaRecorder.start();
+        recordBtn.classList.add('recording');
+        recordBtn.textContent = 'Stop Recording';
+        addLog('Recording voiceover... tap "Stop Recording" when done.', 'info');
+      } catch (err) {
+        addLog(`Mic access error: ${err.message}`, 'err');
+      }
+    });
+
+    // Boot with default v2.0 preset
+    jsonEditor.value = JSON.stringify(DEMO_SCENES.studio, null, 2);
+    applyEditorJSON();
+  </script>
+</body>
+</html>
